@@ -169,6 +169,10 @@
 돌림판은 `WheelSpinStep`(`metaText`·`onDecide`), 지난 결정에 '돌림판' 표시. 이모지 없음(사용자 결정). 홈 '우리 이야기' `DecisionHomeCard` + 설정 목록. 모달 `?modal=option|option-add|option-edit|new-round|wheel|rename`.
 계산은 `dailyDecisionLogic.js`(테스트), 후보 배열은 트랜잭션. 커플 삭제(`purgeCouple`)는 recursiveDelete. 백업은 `decisions`+`decisionRounds`(항목에 `topicId`, 복원은 주제 먼저 커밋), 기록 파일엔 '같이 정해요' 구역(앱·서버 `exportFormerCouple` 둘 다)
 
+**이벤트 테마**(`Seasonal/`): 기간표 `themeSchedule.js`(순수 함수·테스트, 이 기기 시각으로 시작일 00:00~끝나는 날 23:59, 지금은 크리스마스 12/1~12/31) + 화면 조각 등록 `themeRegistry.jsx` + 테마별 폴더 `themes/<id>/`.
+화면에서는 `<SeasonalOverlay />`(App 루트 한 번 — 모든 화면 효과, 눈은 z-index 40으로 하단 탭·모달 아래)와 `<SeasonalSlot name fallback />`(홈 `homeTop`·`heroTop`·`mascot`·`statCard`)만 씀 — 화면 코드에 테마 이름을 직접 쓰지 말 것.
+새 테마 = 기간표 한 줄 + 폴더 + 등록, 색은 `index.css`에 `--<id>-*`. 설정 '이벤트 테마' 스위치 하나로 전부 켜고 끔(이 기기, `twogether_event_theme_off`), '동작 줄이기'면 움직임 없음
+
 **돌림판**(`Wheel/`, v1.0.38 리디자인): `WheelModal`(흐름·후보 상태) + `WheelSelectStep`(직접 적기·버킷 담기) + `WheelSpinStep`(SVG 원판, CSS transform 회전).
 마지막 후보는 로컬스토리지 `twogether_wheel_last`에 기억, 후보 2개 이상일 때만 돌리기, 결과 자동 사라짐 없음, "이건 빼고"로 이번 판에서 제외
 

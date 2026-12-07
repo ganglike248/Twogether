@@ -173,6 +173,11 @@
   gap: var(--spacing-md);
 }
 
+/* 이벤트 테마 장식(SeasonalSlot statCard)이 얹히는 카드 */
+.hero-stat-card--first {
+  position: relative;
+}
+
 .hero-stat-card.clickable {
   cursor: pointer;
   transition: var(--transition-fast);

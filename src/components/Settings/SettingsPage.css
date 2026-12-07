@@ -104,3 +104,35 @@
   color: var(--color-gray-500);
   flex-shrink: 0;
 }
+
+/* 목록 안 스위치(이벤트 테마처럼 바로 켜고 끄는 항목) */
+.settings-item-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--color-gray-300);
+  flex-shrink: 0;
+  transition: background 0.2s;
+}
+
+.settings-item-switch::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.2s;
+}
+
+.settings-item-switch.on {
+  background: var(--color-primary-medium);
+}
+
+.settings-item-switch.on::after {
+  transform: translateX(18px);
+}

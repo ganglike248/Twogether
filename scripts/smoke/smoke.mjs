@@ -144,9 +144,27 @@ const NOISE = [/이전 커플 목록 조회 실패/, /* 콜러블 함수(functio
 const CHECKS = [
   { name: '홈', path: '/', expect: '우리 이야기', act: async (p) => { await p.getByRole('button', { name: '우리 이야기' }).click(); await p.getByText('봉인 편지함').first().waitFor({ timeout: 8000 }); } },
   { name: '홈 · 여행 기록 카드', path: '/', expect: '어땠어요?' },
+  // 이벤트 테마 — 스위치는 항상, 장식·눈은 크리스마스 기간(12월)에만 확인. SMOKE_SHOT=폴더면 화면 사진도 남김
+  ...(today.getMonth() === 11 ? [
+    { name: '홈 · 크리스마스 테마', path: '/', expect: '우리 이야기', act: async (p) => {
+      await p.locator('.xmas-lights').waitFor({ timeout: 8000 });
+      await p.locator('canvas.xmas-snow').waitFor({ state: 'attached', timeout: 8000 });
+      if (process.env.SMOKE_SHOT) { await p.waitForTimeout(2500); await p.screenshot({ path: path.join(process.env.SMOKE_SHOT, 'xmas-home.png') }); }
+    } },
+  ] : []),
+  { name: '설정 · 이벤트 테마 스위치', path: '/settings', expect: '이벤트 테마', act: async (p) => {
+    const sw = p.getByRole('switch', { name: /이벤트 테마/ });
+    const snow = p.locator('canvas.xmas-snow');
+    if (today.getMonth() === 11) await snow.waitFor({ state: 'attached', timeout: 8000 }); // 눈은 모든 화면에
+    await sw.click();
+    if ((await sw.getAttribute('aria-checked')) !== 'false') throw new Error('스위치가 꺼지지 않았어요');
+    if (await snow.count()) throw new Error('껐는데 눈이 남아 있어요');
+    await sw.click();
+    if ((await sw.getAttribute('aria-checked')) !== 'true') throw new Error('스위치가 다시 켜지지 않았어요');
+  } },
   { name: '캘린더 + 날짜 모달', path: '/calendar', expect: null, act: async (p) => {
     // 캘린더는 이전·이번·다음 달 세 장이 나란히 있음 — 화면에 보이는 이번 달의 오늘 칸만 누름
-    const cell = p.locator(`.fc-daygrid-day[data-date="${ymd(today)}"]`).filter({ visible: true }).first();
+    const cell = p.locator(`.fc-daygrid-day:not(.fc-day-other)[data-date="${ymd(today)}"]`).filter({ visible: true }).first();
     await cell.waitFor({ timeout: 10000 });
     await cell.click();
     await p.waitForURL(/\/calendar\/day\//, { timeout: 8000 });
@@ -154,7 +172,7 @@ const CHECKS = [
   { name: '날짜 모달 Esc로 닫기', path: '/', expect: '우리 이야기', act: async (p) => {
     // useDialog(Esc) 확인 — 캘린더 날짜 모달을 열고 Esc로 닫힘
     await p.goto(p.url().replace(/\/$/, '') + '/calendar', { waitUntil: 'domcontentloaded' });
-    const cell = p.locator(`.fc-daygrid-day[data-date="${ymd(today)}"]`).filter({ visible: true }).first();
+    const cell = p.locator(`.fc-daygrid-day:not(.fc-day-other)[data-date="${ymd(today)}"]`).filter({ visible: true }).first();
     await cell.click();
     await p.waitForURL(/\/calendar\/day\//, { timeout: 8000 });
     await p.locator('[role="dialog"]').first().waitFor({ timeout: 5000 });

@@ -58,6 +58,20 @@
   --color-couple-day-name: #db2777; /* 날짜 창의 커플 기념일(빼빼로데이 등) 이름 */
   --color-saturday: #7ec8e3; /* 캘린더 토요일 숫자 */
   --color-event-text: #757575; /* 캘린더 칸 안 일정 글자 */
+  /* 이벤트 테마 — 크리스마스(components/Seasonal/themes/xmas) */
+  --xmas-red: #e8505b;
+  --xmas-red-glow: rgba(232, 80, 91, 0.55);
+  --xmas-green: #4fae7c;
+  --xmas-green-dark: #3d9468;
+  --xmas-green-vein: rgba(255, 255, 255, 0.45);
+  --xmas-green-glow: rgba(79, 174, 124, 0.55);
+  --xmas-gold: #f6c453;
+  --xmas-gold-glow: rgba(246, 196, 83, 0.65);
+  --xmas-pink-glow: rgba(255, 155, 172, 0.6);
+  --xmas-wire: #7a8a80;
+  --xmas-snow: #ffffff;
+  --xmas-snow-shadow: rgba(120, 150, 190, 0.45);
+  --xmas-shadow: rgba(60, 40, 50, 0.3);
   --color-holiday-background: rgba(232, 67, 90, 0.07);
   --color-holiday-border: rgba(232, 67, 90, 0.15);
   --color-action-created: #4CAF50;

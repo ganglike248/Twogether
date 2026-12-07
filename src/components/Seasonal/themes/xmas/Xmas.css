@@ -1,0 +1,132 @@
+/* src/components/Seasonal/themes/xmas/Xmas.css — 크리스마스 테마(기간은 themeSchedule.js, 설정 '이벤트 테마'로 끔). 색은 index.css의 --xmas-* */
+
+/* 내리는 눈: 모든 화면(App 루트에 한 번), 누르기 통과, 하단 탭·모달보다 아래 */
+.xmas-snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+}
+
+/* 전구 줄 — 홈 맨 위, 화면 끝에서 끝까지 */
+.xmas-lights {
+  position: relative;
+  height: 40px;
+  margin: calc(var(--spacing-md) * -1) calc(var(--spacing-md) * -1) calc(var(--spacing-lg) * -1 + 2px);
+  pointer-events: none;
+}
+
+.xmas-lights-wire {
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 34px;
+  overflow: visible;
+}
+
+.xmas-lights-wire path {
+  stroke: var(--xmas-wire);
+  stroke-width: 1.5;
+}
+
+.xmas-bulb {
+  position: absolute;
+  width: 11px;
+  height: 15px;
+  margin-left: -5.5px;
+  border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%;
+  background: radial-gradient(circle at 35% 30%, var(--xmas-snow) 0 12%, var(--bulb) 46%);
+  box-shadow: 0 0 10px 2px var(--bulb-glow);
+  animation: xmas-twinkle 2.2s ease-in-out infinite;
+}
+
+/* 전구 소켓 */
+.xmas-bulb::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 5px;
+  height: 4px;
+  margin-left: -2.5px;
+  border-radius: 1.5px;
+  background: var(--xmas-wire);
+}
+
+.xmas-bulb.red { --bulb: var(--xmas-red); --bulb-glow: var(--xmas-red-glow); }
+.xmas-bulb.gold { --bulb: var(--xmas-gold); --bulb-glow: var(--xmas-gold-glow); }
+.xmas-bulb.green { --bulb: var(--xmas-green); --bulb-glow: var(--xmas-green-glow); }
+.xmas-bulb.pink { --bulb: var(--color-primary-medium); --bulb-glow: var(--xmas-pink-glow); }
+
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 1; filter: brightness(1.12); box-shadow: 0 0 12px 3px var(--bulb-glow); }
+  50% { opacity: 0.72; filter: brightness(0.92); box-shadow: 0 0 4px 0 var(--bulb-glow); }
+}
+
+/* 쌓인 눈 — 카드 윗변에 얹음 */
+.xmas-snowcap {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: -9px;
+  width: calc(100% + 6px);
+  height: 20px;
+  fill: var(--xmas-snow);
+  filter: drop-shadow(0 1.5px 1.5px var(--xmas-snow-shadow));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.xmas-snowcap.small {
+  top: -7px;
+  height: 15px;
+}
+
+/* 호랑가시 — 사진 위 가운데(테이프 대신) */
+.xmas-holly {
+  position: absolute;
+  top: -19px;
+  left: 50%;
+  width: 50px;
+  height: auto;
+  transform: translateX(-50%) rotate(-4deg);
+  filter: drop-shadow(0 1.5px 2px var(--xmas-shadow));
+  pointer-events: none;
+  z-index: 3;
+}
+
+.xmas-holly .leaf { fill: var(--xmas-green); }
+.xmas-holly .leaf.dark { fill: var(--xmas-green-dark); }
+.xmas-holly .vein { stroke: var(--xmas-green-vein); stroke-width: 1; fill: none; stroke-linecap: round; }
+.xmas-holly .berry { fill: var(--xmas-red); }
+.xmas-holly .shine { fill: var(--xmas-snow); opacity: 0.85; }
+
+/* 산타 모자 — .hero-mascot와 같은 자리·크기(260×210 그림) */
+.xmas-hats {
+  position: absolute;
+  left: -10px;
+  bottom: -8px;
+  width: 46px;
+  aspect-ratio: 260 / 210;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.xmas-hat {
+  position: absolute;
+  width: 15px;
+  height: auto;
+  filter: drop-shadow(0 1px 1px var(--xmas-shadow));
+}
+
+/* 머리 꼭대기에 얹힘(이마를 덮지 않게) — 왼쪽 모자 방울이 하트 풍선을 가리지 않는 자리 */
+.xmas-hat.left { left: 7%; top: 9%; transform: rotate(-16deg); }
+.xmas-hat.right { left: 56%; top: 11%; transform: rotate(-8deg); }
+.xmas-hat .cloth { fill: var(--xmas-red); }
+.xmas-hat .fur { fill: var(--xmas-snow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb { animation: none; }
+}

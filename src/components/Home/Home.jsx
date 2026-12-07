@@ -39,6 +39,7 @@ import HomeSkeleton from './HomeSkeleton';
 import { getRecapWindowMonth, hasCoupleEventInMonth, getWrapUpWindowYear, countCoupleEventsInYear } from '../../services/recap/recapWindow';
 import '../Recap/Recap.css';
 import mascotImg from '../images/mascot.png';
+import { SeasonalSlot } from '../Seasonal/Seasonal';
 import './Home.css';
 import { pressable } from '../../utils/pressable';
 
@@ -309,12 +310,14 @@ const Home = () => {
   return (
     <div className="home-container">
       <NotificationPrimingModal />
+      {/* 이벤트 테마 장식 자리(Seasonal/themeRegistry.jsx) — 테마가 없으면 아무것도 안 그림 */}
+      <SeasonalSlot name="homeTop" />
 
       {/* 히어로: 사진(좌) + 기념일/이번달/연애기간(우) */}
       <div className="home-hero-split">
         {/* 사진을 누르면 프로필(홈 화면 사진 변경 포함)로 — 뒤로가기로 홈에 돌아오도록 push(replace 아님) */}
         <div className="hero-photo-col clickable" {...pressable(() => navigate('/profile'))}>
-          <div className="hero-tape" />
+          <SeasonalSlot name="heroTop" fallback={<div className="hero-tape" />} />
           {heroImageUrl ? (
             <>
               <img src={heroImageUrl} alt="우리" className="hero-img" decoding="async" />
@@ -329,9 +332,11 @@ const Home = () => {
           )}
           <div className="hero-dday"><HiHeart className="hero-dday-heart" />+{dday}</div>
           <img src={mascotImg} alt="" className="hero-mascot" />
+          <SeasonalSlot name="mascot" />
         </div>
         <div className="hero-info-col">
-          <div className="hero-stat-card">
+          <div className="hero-stat-card hero-stat-card--first">
+            <SeasonalSlot name="statCard" />
             <HiHeart className="stat-icon pink" />
             <div className="stat-content">
               <span className="stat-value">

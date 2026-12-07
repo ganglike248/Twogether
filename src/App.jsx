@@ -8,6 +8,7 @@ import './components/common/Toast.css';
 import { AuthProvider } from './contexts/AuthContext';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import OfflineBanner from './components/common/OfflineBanner';
+import { SeasonalOverlay } from './components/Seasonal/Seasonal';
 import ProtectedRoute from './components/Auth/ProtectedRoute';
 import Layout from './components/common/Layout';
 import ScrollToTop from './components/common/ScrollToTop';
@@ -74,6 +75,7 @@ const RootLayout = () => (
       <PWAUpdatePrompt />
       <InAppUpdatePrompt />
       <OfflineBanner />
+      <SeasonalOverlay />
       <AndroidBackButtonHandler />
       <Suspense fallback={<PageLoader />}>
         <Outlet />
