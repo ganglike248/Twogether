@@ -21,10 +21,13 @@ const PASSWORD = 'smoke-pass-1234';
 
 // ── Playwright: npx 캐시에서 찾음(프로젝트 의존성에 넣지 않음) ──
 const findPlaywright = () => {
-  const root = path.join(homedir(), '.npm/_npx');
-  for (const dir of existsSync(root) ? readdirSync(root) : []) {
-    const p = path.join(root, dir, 'node_modules/playwright');
-    if (existsSync(p)) return p;
+  // npm 캐시 위치는 환경마다 다름(Windows는 보통 %LocalAppData%/npm-cache) — npm run이 넘겨주는 값도 같이 찾음
+  const roots = [process.env.npm_config_cache && path.join(process.env.npm_config_cache, '_npx'), path.join(homedir(), '.npm/_npx')].filter(Boolean);
+  for (const root of roots) {
+    for (const dir of existsSync(root) ? readdirSync(root) : []) {
+      const p = path.join(root, dir, 'node_modules/playwright');
+      if (existsSync(p)) return p;
+    }
   }
   throw new Error('Playwright를 찾지 못했어요. `npx playwright install chromium`을 한 번 실행해 주세요.');
 };
@@ -128,9 +131,10 @@ const startVite = () => new Promise((resolve, reject) => {
     VITE_FIREBASE_MESSAGING_SENDER_ID: '000000000000',
     VITE_SENTRY_DSN: '',
   };
-  const vite = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // npx 대신 node로 직접 실행 — Windows에선 npx가 .cmd라 spawn이 못 찾고, 종료 신호도 vite까지 안 감
+  const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
-  const onData = (d) => { out += d; if (out.includes('Local:')) resolve(vite); };
+  const onData = (d) => { out += d; if (out.includes('Local')) resolve(vite); }; // 색 코드가 섞이면 'Local:'이 안 붙어 있음
   vite.stdout.on('data', onData);
   vite.stderr.on('data', (d) => { out += d; });
   vite.on('exit', (code) => reject(new Error(`Vite가 종료됨(${code})\n${out.slice(-800)}`)));

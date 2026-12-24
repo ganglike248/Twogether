@@ -48,12 +48,17 @@
 .rc-cal-grid span.w { font-family: inherit; font-size: 0.7rem; aspect-ratio: auto; color: var(--color-gray-500); }
 .rc-cal-grid span.on { background: var(--color-couple); color: var(--color-gray-900); }
 .rc-cal-grid span.trip { background: var(--color-trip); color: var(--color-gray-900); }
+.rc-cal-grid span.bf { background: var(--color-boyfriend); color: var(--color-gray-900); }
+.rc-cal-grid span.gf { background: var(--color-girlfriend); color: var(--color-gray-900); }
+.rc-cal-grid span.bf.both { box-shadow: inset 0 0 0 3px var(--color-girlfriend); }
 .rc-cal-grid span.ann { background: var(--color-primary); color: white; font-weight: 700; }
-.rc-legend { display: flex; gap: 0.9rem; justify-content: center; margin-top: 0.7rem; font-size: 0.72rem; color: var(--color-text-desc); }
+.rc-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; justify-content: center; margin-top: 0.7rem; font-size: 0.72rem; color: var(--color-text-desc); }
 .rc-legend span { display: inline-flex; align-items: center; gap: 0.3rem; }
 .rc-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .rc-legend i.dot { background: var(--color-couple); }
 .rc-legend i.trip { background: var(--color-trip); }
+.rc-legend i.bf { background: var(--color-boyfriend); }
+.rc-legend i.gf { background: var(--color-girlfriend); }
 .rc-legend i.ann { background: var(--color-primary); }
 
 /* 2. 숫자 */

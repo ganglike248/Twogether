@@ -1,10 +1,10 @@
 // src/services/recap/yearRecap.js
-// 연말 랩업 계산(순수 함수) — 카드 11장의 데이터. 커플 일정만, 내용 없는 카드는 null → 화면에서 건너뜀.
-// 그해 커플 일정 5개 미만이면 랩업 자체를 만들지 않음(null).
+// 연말 랩업 계산(순수 함수) — 카드 11장의 데이터. "함께한" 숫자는 커플 일정만(남자친구·여자친구 일정은 solo로 따로), 내용 없는 카드는 null → 화면에서 건너뜀.
+// 그해 일정(함께한 일정 + 각자 일정) 5개 미만이면 랩업 자체를 만들지 않음(null). 함께한 일정이 0이어도 만들 수 있음.
 import { getSpecialDaysMap } from '../../utils/koreanHolidays';
 import { getLocalDateStr } from '../../utils/dataUtils';
 import { getCategoryDisplayName } from '../categoryColorService';
-import { dayDiff, eachDay, overlaps, anniversariesInRange } from './recapDates';
+import { dayDiff, eachDay, overlaps, anniversariesInRange, isDateEvent, soloCounts } from './recapDates';
 
 export const YEAR_MIN_EVENTS = 5;
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -23,7 +23,8 @@ const top = (counts) => Object.entries(counts).sort((a, b) => b[1] - a[1])[0] ||
 const yearStats = (data, y, todayStr) => {
   const { fromStr } = yearRange(y);
   const toStr = `${y}-12-31` < todayStr ? `${y}-12-31` : todayStr;
-  const events = data.events.filter(e => inRange(e.startStr, fromStr, `${y}-12-31`)).sort((a, b) => a.startStr.localeCompare(b.startStr));
+  const shared = data.events.filter(e => inRange(e.startStr, fromStr, `${y}-12-31`));
+  const events = shared.filter(isDateEvent).sort((a, b) => a.startStr.localeCompare(b.startStr)); // 함께한 일정만
   const trips = data.trips.filter(t => overlaps(t.startStr, t.endStr, fromStr, `${y}-12-31`));
 
   const perDay = {};
@@ -35,11 +36,14 @@ const yearStats = (data, y, todayStr) => {
   // 주 단위
   const perWeek = {};
   events.forEach(e => { const w = weekIndex(e.startStr, y); perWeek[w] = (perWeek[w] || 0) + 1; });
+  // 연속 주 — 일정이 없어도 여행 중이던 주는 함께한 주로 봄
+  const weekOn = new Set(Object.keys(perWeek).map(Number));
+  tripDays.forEach(d => weekOn.add(weekIndex(d, y)));
   let streak = { len: 0, from: null, to: null };
   let cur = { len: 0, from: null };
   const lastWeek = weekIndex(`${y}-12-31`, y);
   for (let w = 0; w <= lastWeek; w++) {
-    if (perWeek[w]) { cur = cur.len ? { len: cur.len + 1, from: cur.from } : { len: 1, from: w }; if (cur.len > streak.len) streak = { len: cur.len, from: cur.from, to: w }; }
+    if (weekOn.has(w)) { cur = cur.len ? { len: cur.len + 1, from: cur.from } : { len: 1, from: w }; if (cur.len > streak.len) streak = { len: cur.len, from: cur.from, to: w }; }
     else cur = { len: 0, from: null };
   }
   const weekStart = (w) => { const d = new Date(`${y}-01-01T00:00:00`); d.setDate(d.getDate() + w * 7 - weekday(`${y}-01-01`)); const s = getLocalDateStr(d); return s < fromStr ? fromStr : s; };
@@ -62,7 +66,7 @@ const yearStats = (data, y, todayStr) => {
 
   const elapsed = Math.max(1, dayDiff(fromStr, toStr) + 1);
   return {
-    events, trips, perDay, tripDays, activeDays: activeList.length, elapsed,
+    events, shared, trips, perDay, tripDays, activeDays: activeList.length, elapsed,
     perWeekday, perMonth,
     busyMonth: busyMonth ? { month: Number(busyMonth[0]), count: busyMonth[1] } : null,
     topWeekday: events.length ? topWd : null,
@@ -82,7 +86,7 @@ const tokenize = (title) => title.split(/[\s,./·!?~()[\]'"“”‘’\-+&@#:;]
 export const buildYearRecap = (data, { year, coupleDoc, nameOf, today = new Date() }) => {
   const todayStr = getLocalDateStr(today);
   const st = yearStats(data, year, todayStr);
-  if (st.events.length < YEAR_MIN_EVENTS) return null;
+  if (st.shared.length < YEAR_MIN_EVENTS) return null;
   const { fromStr, toStr } = yearRange(year);
   const ann = coupleDoc?.anniversaryDate || '';
   const refStr = toStr < todayStr ? toStr : todayStr;
@@ -113,8 +117,9 @@ export const buildYearRecap = (data, { year, coupleDoc, nameOf, today = new Date
     months, activeDays: st.activeDays, pct: Math.round((st.activeDays / yearDays) * 100),
     weeklyAvg: st.weeklyAvg, streak: st.streak, weekendPct: st.weekendPct, gap: st.gap,
     busiestWeek: st.busiestWeek, planAhead: st.planAhead,
-    first: { title: first.title, startStr: first.startStr },
-    last: first.id === last.id ? null : { title: last.title, startStr: last.startStr },
+    solo: soloCounts(st.shared, members, nameOf),
+    first: first ? { title: first.title, startStr: first.startStr } : null, // 함께한 일정이 없던 해면 null
+    last: !first || first.id === last.id ? null : { title: last.title, startStr: last.startStr },
   };
 
   // 6. 함께 맞은 날(달마다 한 장면에도 씀)
@@ -190,11 +195,11 @@ export const buildYearRecap = (data, { year, coupleDoc, nameOf, today = new Date
   st.events.forEach(e => new Set(tokenize(e.title)).forEach(w => { words[w] = (words[w] || 0) + 1; }));
   const keywords = Object.entries(words).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 7).map(([word, n]) => ({ word, n }));
   const seasons = SEASONS.map(([name, ms]) => ({ name, n: st.events.filter(e => ms.includes(monthOf(e.startStr))).length }));
-  const wordsCard = { keywords, seasons };
+  const wordsCard = st.events.length ? { keywords, seasons } : null;
 
   // 9. 요일 + 가장 긴 메모
   const memo = st.events.filter(e => e.description.trim().length >= 40).sort((a, b) => b.description.length - a.description.length)[0];
-  const habits = {
+  const habits = !st.events.length ? null : {
     perWeekday: st.perWeekday.map((n, i) => ({ day: WEEKDAYS[i], n })),
     topWeekday: WEEKDAYS[st.topWeekday],
     memo: memo ? { title: memo.title, startStr: memo.startStr, lines: memo.description.trim().split('\n').filter(Boolean).slice(0, 3), full: memo.description.trim(), length: memo.description.trim().length } : null,
@@ -206,7 +211,7 @@ export const buildYearRecap = (data, { year, coupleDoc, nameOf, today = new Date
   if (pv.events.length >= YEAR_MIN_EVENTS) {
     const changes = [];
     if (pv.busyMonth && st.busyMonth && pv.busyMonth.month !== st.busyMonth.month) changes.push({ label: '가장 바빴던 달', from: `${pv.busyMonth.month}월`, to: `${st.busyMonth.month}월` });
-    if (pv.topWeekday != null && pv.topWeekday !== st.topWeekday) changes.push({ label: '자주 만난 요일', from: WEEKDAYS[pv.topWeekday], to: `${WEEKDAYS[st.topWeekday]}요일` });
+    if (pv.topWeekday != null && st.topWeekday != null && pv.topWeekday !== st.topWeekday) changes.push({ label: '자주 만난 요일', from: WEEKDAYS[pv.topWeekday], to: `${WEEKDAYS[st.topWeekday]}요일` });
     if (pv.planAhead != null && st.planAhead != null && pv.planAhead !== st.planAhead) changes.push({ label: '약속은 평균', from: `${pv.planAhead}일`, to: `${st.planAhead}일 전` });
     if (pv.gap && st.gap && pv.gap.days !== st.gap.days) changes.push({ label: '가장 길게 비었던 때', from: `${pv.gap.days}일`, to: `${st.gap.days}일` });
     const firsts = [
@@ -217,8 +222,8 @@ export const buildYearRecap = (data, { year, coupleDoc, nameOf, today = new Date
       prevYear: year - 1,
       more: st.events.length >= pv.events.length,
       rows: [
-        { label: '일정', a: pv.events.length, b: st.events.length },
-        { label: '일정 있던 날', a: pv.activeDays, b: st.activeDays },
+        { label: '함께한 일정', a: pv.events.length, b: st.events.length },
+        { label: '함께한 날', a: pv.activeDays, b: st.activeDays },
         { label: '여행한 날', a: pv.tripDays.size, b: st.tripDays.size },
         { label: '이룬 버킷', a: pv.bucketsDone.length, b: st.bucketsDone.length },
         { label: '편지', a: pv.letters.length, b: st.letters.length },
@@ -233,12 +238,12 @@ export const buildYearRecap = (data, { year, coupleDoc, nameOf, today = new Date
     year, dday: cover.dday, refStr,
     rows: [
       { label: '함께한 일정', value: `${st.events.length}개` },
-      { label: '일정 있던 날', value: `${st.activeDays}일` },
+      { label: '함께한 날', value: `${st.activeDays}일` },
       st.trips.length ? { label: '여행', value: `${st.trips.length}번 · ${st.tripDays.size}일` } : null,
       st.bucketsDone.length ? { label: '이룬 버킷', value: `${st.bucketsDone.length}개` } : null,
       st.letters.length ? { label: '봉인 편지', value: `${st.letters.length}통` } : null,
       keywords[0] ? { label: '올해의 말', value: keywords[0].word } : null,
-      { label: '자주 만난 요일', value: `${WEEKDAYS[st.topWeekday]}요일` },
+      st.topWeekday != null ? { label: '자주 만난 요일', value: `${WEEKDAYS[st.topWeekday]}요일` } : null,
     ].filter(Boolean),
   };
 

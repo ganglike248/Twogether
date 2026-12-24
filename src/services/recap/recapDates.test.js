@@ -20,3 +20,20 @@ describe('recapDates', () => {
     expect(anniversariesInRange(null, '2025-01-01', '2025-12-31')).toEqual([]);
   });
 });
+
+describe('함께한 일정 / 각자 일정 구분', () => {
+  it('커플 일정과 종류 없는 예전 일정만 함께한 일정으로 봄', async () => {
+    const { isDateEvent } = await import('./recapDates');
+    expect(isDateEvent({ eventType: 'couple' })).toBe(true);
+    expect(isDateEvent({})).toBe(true);
+    expect(isDateEvent({ eventType: 'boyfriend' })).toBe(false);
+    expect(isDateEvent({ eventType: 'girlfriend' })).toBe(false);
+  });
+
+  it('각자 일정은 사람별로 세고 0개인 사람은 뺌', async () => {
+    const { soloCounts } = await import('./recapDates');
+    const events = [{ eventType: 'couple' }, { eventType: 'boyfriend' }, { eventType: 'boyfriend' }];
+    const out = soloCounts(events, ['a', 'b'], (uid) => ({ a: '철수', b: '영희' })[uid]);
+    expect(out).toEqual([{ role: 'boyfriend', name: '철수', count: 2 }]);
+  });
+});

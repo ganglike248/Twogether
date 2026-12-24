@@ -753,7 +753,7 @@ async function sendTripReviewReminders() {
 }
 
 // ✅ 월간 요약 / 연말 랩업 알림 — sendEveningReminders(21:00 KST)에서 호출. "내일이 1일"이면 말일.
-// 화면(src/services/recap)과 같은 기준: 커플 일정만(여행·개인 제외), 월간은 그달 시작 일정 1개 이상,
+// 화면(src/services/recap)과 같은 기준: 공유 일정(커플·남자친구·여자친구, 여행·개인 제외), 월간은 그달 시작 일정 1개 이상,
 // 12월 31일엔 그해 5개 이상이면 연말 랩업 1건만(월간 요약은 랩업 안에 포함되니 중복 발송 안 함).
 const RECAP_YEAR_MIN_EVENTS = 5;
 async function sendRecapNotifications() {
@@ -774,9 +774,13 @@ async function sendRecapNotifications() {
   snap.forEach((doc) => {
     const { coupleId, eventType, start } = doc.data();
     if (!coupleId || eventType === 'travel' || typeof start !== 'string') return;
-    const s = stats.get(coupleId) || { month: 0, year: 0 };
+    const s = stats.get(coupleId) || { month: 0, year: 0, dates: 0 };
     s.year += 1;
-    if (start.startsWith(ym)) s.month += 1;
+    if (start.startsWith(ym)) {
+      s.month += 1;
+      // 문구의 "함께한 일정"은 커플 일정만(화면과 같은 기준, src/services/recap/recapDates.js isDateEvent). 요약 자체는 각자 일정만 있어도 보냄
+      if (eventType !== 'boyfriend' && eventType !== 'girlfriend') s.dates += 1;
+    }
     stats.set(coupleId, s);
   });
 
@@ -787,7 +791,7 @@ async function sendRecapNotifications() {
     const members = coupleSnap.data()?.members || [];
     const message = wrapUp
       ? { title: `${year}년 우리의 다이어리가 완성됐어요`, body: '열두 달을 한 장씩 넘겨 봐요', link: `/recap/${year}` }
-      : { title: `${month}월의 우리, 요약이 도착했어요`, body: `이번 달 함께한 일정 ${s.month}개를 모아봤어요`, link: `/recap/${ym}` };
+      : { title: `${month}월의 우리, 요약이 도착했어요`, body: s.dates > 0 ? `이번 달 함께한 일정 ${s.dates}개를 모아봤어요` : '이번 달 우리의 일정을 모아봤어요', link: `/recap/${ym}` };
     for (const uid of members) {
       await sendPushToUser(uid, message, 'sendRecapNotifications', 'recap', true);
     }

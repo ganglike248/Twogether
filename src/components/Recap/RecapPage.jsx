@@ -83,8 +83,8 @@ const RecapPage = () => {
     return (
       <div className="rc-screen rc-center">
         <p className="rc-d">{state.error || (isYear
-          ? `${year}년에는 함께한 일정이 5개가 안 돼서 랩업을 만들지 않았어요.`
-          : `${month}월에는 함께한 일정이 없어서 요약을 만들지 않았어요.`)}</p>
+          ? `${year}년에는 일정이 5개가 안 돼서 랩업을 만들지 않았어요.`
+          : `${month}월에는 일정이 없어서 요약을 만들지 않았어요.`)}</p>
         <button type="button" className="rc-btn" onClick={close}>닫기</button>
       </div>
     );
@@ -100,8 +100,8 @@ const RecapPage = () => {
       recap.buckets && <YearBucketsCard key="buckets" buckets={recap.buckets} />,
       recap.moments && <YearMomentsCard key="moments" moments={recap.moments} />,
       recap.letters && <YearLettersCard key="letters" letters={recap.letters} />,
-      <YearWordsCard key="words" words={recap.words} />,
-      <YearHabitsCard key="habits" habits={recap.habits} />,
+      recap.words && <YearWordsCard key="words" words={recap.words} />,
+      recap.habits && <YearHabitsCard key="habits" habits={recap.habits} />,
       recap.compare && <YearCompareCard key="compare" compare={recap.compare} />,
       <YearSummaryCard key="summary" summary={recap.summary} onClose={close} onSave={saveImage} saving={saving} />,
     ].filter(Boolean);

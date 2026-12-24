@@ -1,5 +1,5 @@
 // src/components/Recap/RecapListPage.jsx
-// /recap — 지난 월간 요약 목록(커플 일정이 1개 이상 있는 달만). 설정 → "지난 요약 다시 보기"에서 진입.
+// /recap — 지난 월간 요약 목록(일정이 1개 이상 있는 달만, 각자 일정만 있던 달 포함). 설정 → "지난 요약 다시 보기"에서 진입.
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { HiChevronRight } from 'react-icons/hi2';
@@ -7,6 +7,7 @@ import { useAuthContext } from '../../contexts/AuthContext';
 import { fetchRecapData } from '../../services/recap/recapData';
 import { listRecapMonths } from '../../services/recap/monthlyRecap';
 import { listRecapYears } from '../../services/recap/yearRecap';
+import { isDateEvent } from '../../services/recap/recapDates';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import MenuPageHeader from '../common/MenuPage';
 import '../common/MenuPage.css';
@@ -26,7 +27,7 @@ const RecapListPage = () => {
       .then(data => {
         if (!alive) return;
         const counts = {};
-        data.events.forEach(e => { const k = e.startStr.slice(0, 7); counts[k] = (counts[k] || 0) + 1; });
+        data.events.forEach(e => { const k = e.startStr.slice(0, 7); const c = counts[k] || (counts[k] = { dates: 0, solo: 0 }); c[isDateEvent(e) ? 'dates' : 'solo'] += 1; });
         setState({ loading: false, error: '', months: listRecapMonths(data), years: listRecapYears(data), counts });
       })
       .catch(err => alive && setState({ loading: false, error: getFriendlyErrorMessage(err, '목록을 불러오지 못했어요.'), months: [], years: [], counts: {} }));
@@ -44,7 +45,7 @@ const RecapListPage = () => {
       {state.loading && <p className="recap-list-msg">불러오는 중…</p>}
       {state.error && <p className="recap-list-msg">{state.error}</p>}
       {!state.loading && !state.error && state.months.length === 0 && (
-        <p className="recap-list-msg">아직 요약할 일정이 없어요. 함께한 일정이 생기면 달마다 요약이 만들어져요.</p>
+        <p className="recap-list-msg">아직 요약할 일정이 없어요. 일정이 생기면 달마다 요약이 만들어져요.</p>
       )}
       {state.years.length > 0 && (
         <>
@@ -72,7 +73,7 @@ const RecapListPage = () => {
               <span className="recap-list-month" aria-hidden="true">{m}월</span>
               <span className="settings-item-text">
                 <span className="settings-item-title">{y}년 {m}월의 우리</span>
-                <span className="settings-item-desc">함께한 일정 {state.counts[k] || 0}개</span>
+                <span className="settings-item-desc">{state.counts[k]?.dates ? `함께한 일정 ${state.counts[k].dates}개` : `각자 일정 ${state.counts[k]?.solo || 0}개`}</span>
               </span>
               <HiChevronRight className="settings-item-arrow" aria-hidden="true" />
             </button>

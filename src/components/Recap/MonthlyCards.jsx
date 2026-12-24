@@ -7,21 +7,33 @@ import { formatMonthDay as md } from '../../utils/dateFormat';
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 const range = (a, b) => (a === b ? md(a) : `${md(a)} – ${md(b)}`);
 
+// 함께한 일정 없이 각자 일정만 있던 날 — 한 사람이면 그 사람 색, 둘 다면 테두리로 같이 표시
+const soloClass = (c) => (c.boyfriend && c.girlfriend ? 'bf both' : c.boyfriend ? 'bf' : c.girlfriend ? 'gf' : '');
+
 export const MonthCalendarCard = ({ calendar }) => (
   <>
-    <h1 className="rc-h">{calendar.month}월도 같이<br />채웠어요</h1>
-    <p className="rc-d">한 달 중 <b>{calendar.activeDays}일</b>을 함께 계획했어요</p>
-    <div className="rc-paper rc-cal" role="img" aria-label={`${calendar.month}월 달력, 일정 있는 날 ${calendar.activeDays}일`}>
+    {calendar.activeDays > 0 ? (
+      <>
+        <h1 className="rc-h">{calendar.month}월도 같이<br />채웠어요</h1>
+        <p className="rc-d">한 달 중 <b>{calendar.activeDays}일</b>을 함께 계획했어요{calendar.soloOnlyDays > 0 && <><br />각자 일정만 있던 날은 {calendar.soloOnlyDays}일이에요</>}</p>
+      </>
+    ) : (
+      <>
+        <h1 className="rc-h">{calendar.month}월은 각자<br />바쁘게 보냈어요</h1>
+        <p className="rc-d">함께한 일정은 없었고, 각자 일정이 <b>{calendar.soloOnlyDays}일</b> 있었어요</p>
+      </>
+    )}
+    <div className="rc-paper rc-cal" role="img" aria-label={`${calendar.month}월 달력, 함께한 날 ${calendar.activeDays}일`}>
       <span className="rc-tape center" />
-      <div className="rc-cal-head"><b>{calendar.month}월</b><span>일정 있는 날 {calendar.activeDays}일</span></div>
+      <div className="rc-cal-head"><b>{calendar.month}월</b><span>함께한 날 {calendar.activeDays}일</span></div>
       <div className="rc-cal-grid">
         {WEEKDAYS.map(w => <span key={w} className="w">{w}</span>)}
         {Array.from({ length: calendar.firstWeekday }, (_, i) => <span key={`b${i}`} />)}
         {calendar.cells.map(c => (
-          <span key={c.day} className={[c.anniversary ? 'ann' : '', !c.anniversary && c.trip ? 'trip' : '', !c.anniversary && !c.trip && c.event ? 'on' : ''].join(' ')}>{c.day}</span>
+          <span key={c.day} className={[c.anniversary ? 'ann' : '', !c.anniversary && c.trip ? 'trip' : '', !c.anniversary && !c.trip && c.event ? 'on' : '', !c.anniversary && !c.trip && !c.event ? soloClass(c) : ''].join(' ')}>{c.day}</span>
         ))}
       </div>
-      <div className="rc-legend"><span><i className="dot" />일정</span><span><i className="trip" />여행</span><span><i className="ann" />기념일</span></div>
+      <div className="rc-legend"><span><i className="dot" />데이트</span><span><i className="trip" />여행</span><span><i className="ann" />기념일</span>{calendar.solo.map(s => <span key={s.role}><i className={s.role === 'boyfriend' ? 'bf' : 'gf'} />{s.name}</span>)}</div>
     </div>
   </>
 );
@@ -37,7 +49,7 @@ const Stat = ({ icon, tone, n, label, sub, taped }) => (
 );
 
 export const MonthNumbersCard = ({ numbers }) => {
-  const total = numbers.byWho.reduce((s, w) => s + w.count, 0);
+  const total = numbers.byType.reduce((s, w) => s + w.count, 0);
   return (
     <>
       <h1 className="rc-h">숫자로 보는<br />이번 달 우리</h1>
@@ -45,16 +57,16 @@ export const MonthNumbersCard = ({ numbers }) => {
         <Stat taped icon={<MdCalendarToday />} tone="pink" n={numbers.events} label="함께한 일정"
           sub={numbers.eventsDiff == null ? null : numbers.eventsDiff >= 0 ? `지난달보다 +${numbers.eventsDiff}` : `지난달보다 ${numbers.eventsDiff}`} />
         <Stat icon={<MdFlight />} tone="violet" n={numbers.trips} label={numbers.tripLabel ? `여행 · ${numbers.tripLabel}` : '여행'}
-          sub={numbers.trips ? `${numbers.tripNights}박 ${numbers.tripNights + 1}일` : null} />
+          sub={!numbers.trips ? null : numbers.trips > 1 ? `모두 ${numbers.tripDays}일` : numbers.tripNights > 0 ? `${numbers.tripNights}박 ${numbers.tripNights + 1}일` : '당일'} />
         <Stat icon={<MdCheck />} tone="green" n={numbers.bucketsDone} label="이룬 버킷리스트" sub={`남은 버킷 ${numbers.bucketsLeft}개`} />
         <Stat icon={<MdMail />} tone="amber" n={numbers.letters} label="주고받은 편지" sub={numbers.lettersSealed ? `봉인 중 ${numbers.lettersSealed}통` : null} />
         {total > 0 && (
           <div className="rc-stat wide">
-            <span className="rc-stat-l">일정을 남긴 사람</span>
+            <span className="rc-stat-l">함께한 일정과 각자 일정</span>
             <div className="rc-who" aria-hidden="true">
-              {numbers.byWho.map(w => <span key={w.uid} style={{ width: `${(w.count / total) * 100}%`, background: `var(--color-${w.role})` }} />)}
+              {numbers.byType.map(w => <span key={w.role} style={{ width: `${(w.count / total) * 100}%`, background: `var(--color-${w.role})` }} />)}
             </div>
-            <div className="rc-who-l">{numbers.byWho.map(w => <span key={w.uid}>{w.name} {w.count}개</span>)}</div>
+            <div className="rc-who-l wrap">{numbers.byType.map(w => <span key={w.role}>{w.name} {w.count}개</span>)}</div>
           </div>
         )}
       </div>

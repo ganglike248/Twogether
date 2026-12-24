@@ -39,7 +39,7 @@ export const YearCoverCard = ({ cover }) => (
 
 // 한 해 히트맵 — 줄 하나가 한 달, 칸 하나가 하루(1~31일). 카드와 저장 이미지에서 같이 씀
 export const YearHeatmap = ({ calendar: c, title }) => (
-  <div className="rc-heat" role="img" aria-label={`한 해 캘린더, 일정이 있던 날 ${c.activeDays}일`}>
+  <div className="rc-heat" role="img" aria-label={`한 해 캘린더, 함께한 날 ${c.activeDays}일`}>
     {title && <span className="rc-heat-title">{title}</span>}
     <div className="rc-heat-days" aria-hidden="true"><span className="m" /><span className="cells"><b>1일</b><b>15일</b><b>31일</b></span></div>
     {c.months.map((days, i) => (
@@ -54,18 +54,19 @@ export const YearHeatmap = ({ calendar: c, title }) => (
 
 export const YearCalendarCard = ({ calendar: c }) => (
   <>
-    <div className="rc-big"><b>{c.activeDays}일</b><span>일정이 있던 날 · 한 해의 {c.pct}%</span></div>
+    <div className="rc-big"><b>{c.activeDays}일</b><span>함께한 날 · 한 해의 {c.pct}%</span></div>
     <h1 className="rc-h sm">달력을 한 장에 펼치면<br />우리는 이렇게 채웠어요</h1>
     <div className="rc-paper"><YearHeatmap calendar={c} /></div>
     <div className="rc-grid2 tight">
-      <div className="rc-stat"><span className="rc-stat-n">{c.weeklyAvg}<small>개</small></span><span className="rc-stat-l">평균 일주일에 남긴 일정</span></div>
-      {c.streak && <div className="rc-stat"><span className="rc-stat-n">{c.streak.weeks}주<small>연속</small></span><span className="rc-stat-l">빠짐없이 계획한 가장 긴 기간{c.streak.fromMonth !== c.streak.toMonth ? ` (${c.streak.fromMonth}–${c.streak.toMonth}월)` : ''}</span></div>}
-      <div className="rc-stat"><span className="rc-stat-n">{c.weekendPct}%</span><span className="rc-stat-l">일정이 토·일에 있었어요</span></div>
+      {c.first && <div className="rc-stat"><span className="rc-stat-n">{c.weeklyAvg}<small>개</small></span><span className="rc-stat-l">평균 일주일에 함께한 일정</span></div>}
+      {c.streak && <div className="rc-stat"><span className="rc-stat-n">{c.streak.weeks}주<small>연속</small></span><span className="rc-stat-l">빠짐없이 함께한 가장 긴 기간{c.streak.fromMonth !== c.streak.toMonth ? ` (${c.streak.fromMonth}–${c.streak.toMonth}월)` : ''}</span></div>}
+      {c.first && <div className="rc-stat"><span className="rc-stat-n">{c.weekendPct}%</span><span className="rc-stat-l">함께한 일정이 토·일에 있었어요</span></div>}
       {c.gap && <div className="rc-stat"><span className="rc-stat-n">{c.gap.days}일</span><span className="rc-stat-l">가장 오래 비었던 때 · {c.gap.label}</span></div>}
       {c.busiestWeek && <div className="rc-stat"><span className="rc-stat-n">{c.busiestWeek.label}</span><span className="rc-stat-l">가장 바빴던 주 · 일정 {c.busiestWeek.count}개</span></div>}
       {c.planAhead != null && <div className="rc-stat"><span className="rc-stat-n">{c.planAhead}일<small>전</small></span><span className="rc-stat-l">평균 이만큼 미리 약속했어요</span></div>}
     </div>
-    <p className="rc-foot">올해 첫 일정 · {md(c.first.startStr)} {c.first.title}{c.last && <><br />마지막 · {md(c.last.startStr)} {c.last.title}</>}</p>
+    {c.solo.length > 0 && <p className="rc-foot">각자 일정 · {c.solo.map(s => `${s.name} ${s.count}개`).join(' · ')}</p>}
+    {c.first && <p className="rc-foot">올해 첫 일정 · {md(c.first.startStr)} {c.first.title}{c.last && <><br />마지막 · {md(c.last.startStr)} {c.last.title}</>}</p>}
   </>
 );
 
@@ -236,7 +237,7 @@ export const YearSummaryPaper = ({ summary, calendar }) => (
         <small>({summary.refStr.slice(0, 4)}년 {md(summary.refStr)} 기준)</small>
       </span>
     )}
-    {calendar && <YearHeatmap calendar={calendar} title={`한 해 캘린더 · 일정이 있던 날 ${calendar.activeDays}일`} />}
+    {calendar && <YearHeatmap calendar={calendar} title={`한 해 캘린더 · 함께한 날 ${calendar.activeDays}일`} />}
     <div className="rc-summary-rows">
       {summary.rows.map(r => <div key={r.label}><span>{r.label}</span><b>{r.value}</b></div>)}
     </div>

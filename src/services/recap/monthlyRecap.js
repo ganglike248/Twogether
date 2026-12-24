@@ -2,11 +2,11 @@
 // 월간 요약 계산(순수 함수) — 카드 4장(달력·숫자·하이라이트·다음 달)의 데이터. 내용이 없는 카드는 null로 돌려 화면에서 건너뜀.
 import { getSpecialDaysMap } from '../../utils/koreanHolidays';
 import { getLocalDateStr } from '../../utils/dataUtils';
-import { monthRange, addMonths, overlaps, eachDay, dayDiff, anniversariesInRange } from './recapDates';
+import { monthRange, addMonths, overlaps, eachDay, dayDiff, anniversariesInRange, isDateEvent, soloCounts } from './recapDates';
 
 const inRange = (s, fromStr, toStr) => s && s >= fromStr && s <= toStr;
 
-/** 그달 커플 일정이 1개 이상 있는 달만 요약을 만듦 */
+/** 그달 일정(함께한 일정이든 각자 일정이든)이 1개 이상 있는 달만 요약을 만듦 */
 export const hasMonthlyData = (data, year, month) => {
   const { fromStr, toStr } = monthRange(year, month);
   return data.events.some(e => overlaps(e.startStr, e.endStr, fromStr, toStr));
@@ -21,50 +21,59 @@ export const listRecapMonths = (data, today = new Date()) => {
 
 export const buildMonthlyRecap = (data, { year, month, coupleDoc, nameOf, today = new Date() }) => {
   const { fromStr, toStr, days } = monthRange(year, month);
-  const events = data.events.filter(e => overlaps(e.startStr, e.endStr, fromStr, toStr));
-  if (events.length === 0) return null;
+  // "함께한" 숫자는 전부 커플 일정(dates) 기준 — 남자친구·여자친구 일정은 따로 셈(solo)
+  const shared = data.events.filter(e => overlaps(e.startStr, e.endStr, fromStr, toStr));
+  // 각자 일정만 있던 달도 요약은 만듦(함께한 일정 0으로 보여 줌)
+  if (shared.length === 0) return null;
+  const events = shared.filter(isDateEvent);
 
   const trips = data.trips.filter(t => overlaps(t.startStr, t.endStr, fromStr, toStr));
   const anniversaries = anniversariesInRange(coupleDoc?.anniversaryDate, fromStr, toStr);
 
-  // 1. 달력 — 일정 있는 날, 여행 날, 기념일
+  // 1. 달력 — 함께한 날(커플 일정), 여행 날, 기념일
   const eventDays = new Set();
   events.forEach(e => eachDay(e.startStr < fromStr ? fromStr : e.startStr, e.endStr > toStr ? toStr : e.endStr).forEach(d => eventDays.add(d)));
   const tripDays = new Set();
   trips.forEach(t => eachDay(t.startStr < fromStr ? fromStr : t.startStr, t.endStr > toStr ? toStr : t.endStr).forEach(d => tripDays.add(d)));
+  const soloDays = { boyfriend: new Set(), girlfriend: new Set() };
+  shared.filter(e => !isDateEvent(e)).forEach(e => eachDay(e.startStr < fromStr ? fromStr : e.startStr, e.endStr > toStr ? toStr : e.endStr).forEach(d => soloDays[e.eventType].add(d)));
+  const members = coupleDoc?.members || [];
+  const solo = soloCounts(shared, members, nameOf);
+  const activeSet = new Set([...eventDays, ...tripDays]);
   const annDays = new Set(anniversaries.map(a => a.dateStr));
   const firstWeekday = new Date(`${fromStr}T00:00:00`).getDay();
   const calendar = {
     year, month, firstWeekday, days,
     cells: Array.from({ length: days }, (_, i) => {
       const s = `${fromStr.slice(0, 8)}${String(i + 1).padStart(2, '0')}`;
-      return { day: i + 1, event: eventDays.has(s), trip: tripDays.has(s), anniversary: annDays.has(s) };
+      return { day: i + 1, event: eventDays.has(s), trip: tripDays.has(s), anniversary: annDays.has(s), boyfriend: soloDays.boyfriend.has(s), girlfriend: soloDays.girlfriend.has(s) };
     }),
-    activeDays: new Set([...eventDays, ...tripDays]).size,
+    activeDays: activeSet.size,
+    // 함께한 일정 없이 각자 일정만 있던 날
+    soloOnlyDays: [...new Set([...soloDays.boyfriend, ...soloDays.girlfriend])].filter(d => !activeSet.has(d)).length,
+    solo: solo.map(({ role, name }) => ({ role, name })),
   };
 
   // 2. 숫자
   const prev = addMonths(year, month, -1);
   const prevRange = monthRange(prev.year, prev.month);
-  const prevCount = data.events.filter(e => overlaps(e.startStr, e.endStr, prevRange.fromStr, prevRange.toStr)).length;
+  const prevCount = data.events.filter(e => isDateEvent(e) && overlaps(e.startStr, e.endStr, prevRange.fromStr, prevRange.toStr)).length;
   const bucketsDone = data.buckets.filter(b => b.completed && inRange(b.completedStr, fromStr, toStr));
   const lettersInMonth = data.letters.filter(l => l.createdAt && inRange(getLocalDateStr(l.createdAt), fromStr, toStr));
-  const members = coupleDoc?.members || [];
-  const byWho = members.map((uid, i) => ({
-    uid, role: i === 0 ? 'boyfriend' : 'girlfriend', name: nameOf(uid),
-    count: events.filter(e => e.createdBy === uid).length,
-  })).filter(w => w.name);
+  const clipDays = (t) => eachDay(t.startStr < fromStr ? fromStr : t.startStr, t.endStr > toStr ? toStr : t.endStr).length;
   const numbers = {
     events: events.length,
     eventsDiff: prevCount > 0 ? events.length - prevCount : null,
     trips: trips.length,
     tripLabel: trips.map(t => t.destination).filter(Boolean).slice(0, 2).join(', '),
-    tripNights: trips[0] ? Math.max(0, dayDiff(trips[0].startStr, trips[0].endStr)) : 0,
+    tripNights: trips[0] ? Math.max(0, dayDiff(trips[0].startStr, trips[0].endStr)) : 0, // 여행이 한 번일 때만 씀
+    tripDays: trips.reduce((n, t) => n + clipDays(t), 0), // 그달 안에서 여행한 날(여러 번이면 합)
     bucketsDone: bucketsDone.length,
     bucketsLeft: data.buckets.filter(b => !b.completed).length,
     letters: lettersInMonth.length,
     lettersSealed: lettersInMonth.filter(l => !l.isUnlocked).length,
-    byWho: byWho.some(w => w.count > 0) ? byWho : [],
+    // 일정 구성 — 각자 일정이 있을 때만(없으면 전부 함께한 일정이라 생략)
+    byType: solo.length ? [{ role: 'couple', name: '함께', count: events.length }, ...solo] : [],
   };
 
   // 3. 하이라이트 — 있는 것만
@@ -75,7 +84,7 @@ export const buildMonthlyRecap = (data, { year, month, coupleDoc, nameOf, today 
   const longest = spans[0] && dayDiff(spans[0].startStr, spans[0].endStr) >= 1 ? spans[0] : null;
   const lastYear = monthRange(year - 1, month);
   const yearAgo = data.events
-    .filter(e => inRange(e.startStr, lastYear.fromStr, lastYear.toStr))
+    .filter(e => isDateEvent(e) && inRange(e.startStr, lastYear.fromStr, lastYear.toStr))
     .sort((a, b) => a.startStr.localeCompare(b.startStr))[0] || null;
   const highlights = (longest || anniversaries.length || bucketsDone.length || yearAgo)
     ? { longest, anniversaries, bucketsDone: [...new Set(bucketsDone.map(b => b.title))], yearAgo }

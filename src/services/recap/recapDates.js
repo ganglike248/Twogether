@@ -4,7 +4,16 @@ import { getLocalDateStr } from '../../utils/dataUtils';
 
 const pad = (n) => String(n).padStart(2, '0');
 
-export const monthRange = (year, month) => {
+/** 둘이 함께한 일정(데이트)인지 — events에는 커플·남자친구·여자친구 일정이 섞여 있음. 종류가 없는 예전 문서는 커플로 봄 */
+export const isDateEvent = (e) => e.eventType !== 'boyfriend' && e.eventType !== 'girlfriend';
+
+/** 각자 일정 개수 — [{ role, name, count }] (members[0]=boyfriend, [1]=girlfriend) */
+export const soloCounts = (events, members = [], nameOf = () => '') =>
+  ['boyfriend', 'girlfriend'].map((role, i) => ({
+    role, name: members[i] ? nameOf(members[i]) : '', count: events.filter(e => e.eventType === role).length,
+  })).filter(s => s.name && s.count > 0);
+
+export const monthRange =(year, month) => {
   const last = new Date(year, month, 0).getDate(); // month: 1~12
   return { fromStr: `${year}-${pad(month)}-01`, toStr: `${year}-${pad(month)}-${pad(last)}`, days: last };
 };
