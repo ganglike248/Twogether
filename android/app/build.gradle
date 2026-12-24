@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// 릴리즈 서명 — android/app/keystore.properties(git 제외, 이 PC에만 있음)가 있을 때만 적용.
+// 파일이 없는 환경(다른 PC 등)에서는 예전처럼 서명 없이 빌드되고, Android Studio의 서명 창으로 서명하면 됨.
+// storeFile은 android/ 기준 경로(예: app/twogether-release.jks). keystore·비밀번호는 절대 커밋하지 말 것.
+def keystoreProps = new Properties()
+def keystorePropsFile = file('keystore.properties')
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
 android {
     namespace = "com.wooridoori.twogether"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +25,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'].trim())
+                storePassword keystoreProps['storePassword'].trim()
+                keyAlias keystoreProps['keyAlias'].trim()
+                keyPassword keystoreProps['keyPassword'].trim()
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
             // R8 코드 축소·난독화 — Play Console "DEX 코드 최적화가 기준점 미만" 경고 대응(v1.0.1~).
             // Capacitor 플러그인은 리플렉션으로 호출되지만 @capacitor/android가 consumer 규칙으로
             // Plugin 하위 클래스를 보존하고, 기본 proguard-android-optimize.txt가 @JavascriptInterface를

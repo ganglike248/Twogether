@@ -22,7 +22,8 @@
   서버 예약 알림의 날짜·문구 계산은 `functions/reminderText.js`(Firebase 의존 없음, COUPLE_DAYS 일치도 테스트로 확인)
 - 같은 때 **`npm run smoke`**(화면 자동 점검, 1~2분)도 실행 — 에뮬레이터(데모 프로젝트)+테스트 계정으로 주요 화면 26곳(저장·오프라인 저장·Esc·키보드 포함)을 열어 오류 화면·처리 안 된 오류·**빨간 오류 토스트**까지 확인.
   운영 데이터 무관. 새 화면·라우트를 만들면 `scripts/smoke/smoke.mjs`의 `CHECKS`에 한 줄 추가. 설정은 루트 `firebase.smoke.json`
-- AAB(Play)/Archive(App Store) 빌드·업로드는 항상 사용자 수동(keystore·Apple 계정 없음)
+- 서명된 AAB는 `android/app/keystore.properties`(storeFile·storePassword·keyAlias·keyPassword) + 릴리즈 keystore가 있는 PC에서 `cd android && ./gradlew bundleRelease`로 빌드 가능(둘 다 git 제외 — **절대 커밋 금지**, 없으면 서명 없이 빌드됨). 빌드 후 `keytool -printcert -jarfile`로 업로드 키 SHA-1 `6A:C7:FE…F3:4D` 확인.
+  Play 업로드와 iOS Archive(App Store)는 항상 사용자 수동(Apple 계정·Mac 필요)
 
 ## 환경 트랩
 - **Vite 5.4.21 고정**(Node 20.15.1) — 업그레이드 금지
