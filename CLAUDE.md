@@ -13,7 +13,7 @@
 6. 오픈엔디드 비주얼 요청은 코드 전에 임시 Artifact 시안으로 방향 비교 → 승인 후 구현, 작은 라운드로 다듬음
 7. **"마무리"**: 확인 없이 순서대로 — 메모리 업데이트 → 버전 올리기(package.json/version.txt + `android/app/build.gradle`
    versionCode+1/versionName + `ios/App/App.xcodeproj/project.pbxproj` MARKETING_VERSION/CURRENT_PROJECT_VERSION+1, Debug·Release
-   2곳) → `npm run build` + `npx cap sync` → `npx firebase-tools deploy --only hosting` → 커밋 + 푸시 → 직전 `release:` 커밋 이후
+   2곳) → `npm run build` + `npx cap sync` → `npx firebase-tools deploy --only hosting` → **앱 빌드**(`cd android && ./gradlew bundleRelease`, 서명 SHA-1·versionCode 확인) → **빌드된 폴더 열기**(`explorer.exe`로 `android\app\build\outputs\bundle\release`) → 커밋 → 푸시 → 직전 `release:` 커밋 이후
    사용자 관점 업데이트 노트(`-` 목록, 스토어에 붙여넣을 톤, 내부 리팩터링 제외)
 8. **"배포"**: 확인 없이 빌드 + cap sync + Hosting 배포 + 버전 확인 + 커밋 + 푸시. 네이티브 반영 필요하면 네이티브 버전도 올림
    (앱은 dist를 번들하므로 웹 변경도 다음 AAB/Archive부터 반영)
