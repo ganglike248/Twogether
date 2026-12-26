@@ -55,6 +55,8 @@ export const fetchRecapData = async (coupleId) => {
       id: d.id, title: t.title || '', destination: t.destination || t.title || '',
       startStr: toDateStr(t.startDate), endStr: toDateStr(t.endDate) || toDateStr(t.startDate),
       moodScore: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0, quote,
+      bothGreat: scores.length >= 2 && scores.every(n => n === MOOD_SCORE.great),
+      regions: Array.isArray(t.regions) ? t.regions : [], // 연말 랩업 '새로 칠한 곳'
     };
   }).filter(t => t.startStr);
 

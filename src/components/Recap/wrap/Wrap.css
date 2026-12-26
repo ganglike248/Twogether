@@ -1,0 +1,183 @@
+/* 요약·랩업 카드 — 한 장에 이야기 하나: 질문(.wr-q) → 큰 답(.wr-a) → 한 줄(.wr-sub) → 그림 하나. 색은 index.css의 --wrap-* */
+.tone-pink { background: var(--wrap-pink); }
+.tone-white { background: white; }
+.tone-primary { background: var(--color-primary); }
+.tone-butter { background: var(--wrap-butter); }
+.tone-sky { background: var(--wrap-sky); }
+.tone-lavender { background: var(--wrap-lavender); }
+.tone-mint { background: var(--wrap-mint); }
+.tone-peach { background: var(--wrap-peach); }
+.tone-rose { background: var(--wrap-rose); color: white; }
+.tone-sea { background: var(--wrap-sea); color: white; }
+
+.wr-head { display: flex; flex-direction: column; gap: 0.3rem; margin-top: 0.6rem; word-break: keep-all; overflow-wrap: anywhere; }
+.wr-head p { margin: 0; }
+.wr-q { font-family: var(--font-display); font-size: 1.45rem; line-height: 1.3; }
+.wr-a { margin: 0; font-size: min(var(--fs, 4rem), var(--fsw, 17vw)); line-height: 1.12; letter-spacing: -0.02em; color: inherit; }
+.wr-sub { font-size: 1.05rem; line-height: 1.5; padding-top: 0.2rem; }
+.wr-second { align-self: flex-start; margin-top: 0.5rem !important; padding: 0.35rem 0.85rem; border-radius: 999px; background: white; font-size: 0.9rem; }
+.wr-head.cover .wr-a { font-size: min(4.1rem, 16.6vw); line-height: 1.16; }
+
+/* 그림 */
+.wr-svg { display: block; width: 100%; height: auto; }
+.wr-bleed { margin-left: -1.5rem; margin-right: -1.5rem; }
+.wr-svg.wr-bleed { width: calc(100% + 3rem); }
+/* 바닥까지 채우는 그림: 카드·화면의 아래 여백만큼 내려 붙임 */
+.wr-scene, .wr-bands, .wr-foot-band, .wr-ground { margin-bottom: calc(-4.6rem - var(--rc-bottom)); }
+.wr-scene { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.wr-ground { margin-top: auto; }
+.wr-mid { margin: auto 0; }
+.wr-heat { width: calc(100% + 2rem); margin: 0 -1rem; }
+.wr-note { margin: 0; font-size: 1rem; line-height: 1.55; }
+.wr-note.bottom { margin-top: auto; padding-right: 5rem; }
+.wr-note b { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
+.wr-more { margin: 0; font-family: var(--font-display); font-size: 1.1rem; line-height: 1.4; }
+.wr-source { margin: 0; padding-right: 5rem; font-size: 0.7rem; line-height: 1.4; color: var(--wrap-soft-ink); }
+
+.wr-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; padding-right: 4.5rem; font-size: 0.9rem; }
+.wr-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.wr-legend i { width: 18px; height: 12px; border-radius: 6px; }
+.wr-legend i.on, .wr-legend i.new { background: var(--wrap-rose-mid); }
+.wr-legend i.trip { background: var(--wrap-violet-soft); }
+.wr-legend i.old, .wr-legend i.ann { background: var(--color-primary); }
+.wr-legend i.ann { background: var(--wrap-rose); }
+.wr-legend i.bf { background: var(--wrap-blue); }
+.wr-legend i.gf { background: var(--wrap-orange); }
+.wr-legend i.plan { box-sizing: border-box; border: 1.5px dashed var(--wrap-rose-mid); }
+
+/* 함께 / 각자 띠 */
+.wr-bands { flex: 1; min-height: 470px; display: flex; flex-direction: column; }
+.wr-band { position: relative; flex: 1 0 112px; display: flex; flex-direction: column; justify-content: center; padding: 0.6rem 1.5rem; overflow: hidden; }
+.wr-band.couple { background: var(--color-primary-medium); }
+.wr-band.boyfriend { background: var(--wrap-blue); }
+.wr-band.girlfriend { background: var(--wrap-orange); }
+.wr-band .l { font-family: var(--font-display); font-size: 1.3rem; }
+.wr-band b { font-family: var(--font-display); font-weight: 400; font-size: 2.7rem; line-height: 1.1; }
+.wr-band-art { position: absolute; right: 1.2rem; bottom: -0.5rem; width: 6.4rem; }
+.wr-band-art.duo { width: 11.5rem; max-width: 50%; }
+.wr-band:last-child .wr-band-art { right: 6rem; }
+
+/* 기간 비교 기둥 */
+.wr-cols { flex: 1; min-height: 23rem; display: flex; align-items: flex-end; justify-content: center; gap: 1.1rem; padding-top: 7rem; box-sizing: border-box; margin-bottom: -1.2rem; }
+.wr-col { position: relative; width: 9.4rem; max-width: 45%; border-radius: 1.6rem 1.6rem 0 0; display: flex; flex-direction: column; align-items: center; padding-top: 0.9rem; box-sizing: border-box; }
+.wr-col.prev { background: white; }
+.wr-col.now { background: var(--wrap-rose); color: white; }
+.wr-col b { font-family: var(--font-display); font-weight: 400; font-size: 2.4rem; line-height: 1.1; }
+.wr-col span { font-family: var(--font-display); font-size: 1.15rem; }
+.wr-col-duo { position: absolute; left: 6%; bottom: calc(100% - 2px); width: 88%; }
+.wr-foot-band { display: flex; gap: 0.6rem; padding: 1.2rem 1.5rem calc(4.4rem + var(--rc-bottom)); background: var(--wrap-pink-pale); }
+.wr-chip { flex: 1; min-width: 0; padding: 0.8rem 0.4rem; border-radius: 1.2rem; background: white; color: var(--wrap-ink); display: flex; flex-direction: column; gap: 0.15rem; text-align: center; }
+.wr-chip.left { padding: 0.8rem 1rem; text-align: left; }
+.wr-chip b { font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; line-height: 1.25; overflow-wrap: anywhere; }
+.wr-chip span { font-size: 0.95rem; overflow-wrap: anywhere; }
+
+/* 자주 나온 말 */
+.wr-words { list-style: none; margin: auto 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.wr-words li { display: flex; align-items: center; gap: 0.8rem; min-width: 0; box-sizing: border-box; padding: 0.55rem 1.2rem; border-radius: 1.9rem; background: white; font-size: 1.1rem; }
+.wr-words li > *, .wr-solo-who span { font-family: var(--font-display); }
+.wr-words b { flex: 1; min-width: 0; font-weight: 400; font-size: 1.45rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-words .n { flex: none; }
+.wr-words .r0 { padding-block: 1rem; background: var(--wrap-rose); color: white; font-size: 1.4rem; }
+.wr-words .r0 b { font-size: 2.8rem; }
+.wr-words .r1 { padding-block: 0.75rem; background: var(--color-primary-medium); }
+.wr-words .r1 b { font-size: 2.1rem; }
+.wr-words .r2 b { font-size: 1.8rem; }
+
+/* 각자 바빴던 달 */
+.wr-solo-who { display: flex; justify-content: space-between; gap: 0.6rem; font-family: var(--font-display); font-size: 1.1rem; }
+.wr-solo-who span { display: flex; align-items: center; gap: 0.5rem; min-width: 0; overflow-wrap: anywhere; }
+.wr-solo-who .wr-svg { width: 2.4rem; flex: none; }
+.wr-solo { display: flex; flex-direction: column; gap: 0.45rem; }
+.wr-solo-row { display: flex; align-items: center; }
+.wr-solo-row .m { flex: none; width: 2.9rem; text-align: center; font-family: var(--font-display); font-size: 0.95rem; }
+.wr-solo-cell { flex: 1; min-width: 0; height: 1.65rem; display: flex; align-items: center; gap: 0.4rem; }
+.wr-solo-cell.l { flex-direction: row-reverse; }
+.wr-solo-cell i { height: 100%; border-radius: 0.5rem; }
+.wr-solo-cell b { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; white-space: nowrap; }
+.wr-solo-cell.boyfriend i { background: var(--wrap-blue-soft); }
+.wr-solo-cell.boyfriend.top i { background: var(--wrap-blue-deep); }
+.wr-solo-cell.girlfriend i { background: var(--wrap-orange-soft); }
+.wr-solo-cell.girlfriend.top i { background: var(--wrap-orange-deep); }
+
+/* 여행 가방 */
+.wr-case { margin: auto 0; display: flex; flex-direction: column; align-items: center; }
+.wr-case .handle { width: 6.5rem; height: 3rem; border: 12px solid var(--wrap-ink); border-bottom: none; border-radius: 1.4rem 1.4rem 0 0; box-sizing: border-box; }
+.wr-case .body { position: relative; width: 100%; min-height: 18rem; box-sizing: border-box; padding: 1.8rem 1.1rem; border-radius: 2.4rem; background: var(--wrap-violet); box-shadow: inset -2.4rem -1.4rem 0 var(--wrap-violet-dark); display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; gap: 1.1rem 0.7rem; }
+.wr-case .sticker { max-width: 100%; min-width: 6.4rem; box-sizing: border-box; padding: 0.6rem 0.75rem; border-radius: 0.8rem; background: white; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 0.95rem; transform: rotate(-3deg); }
+.wr-case .sticker b { max-width: 14rem; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-case .s0 { background: var(--wrap-pink); }
+.wr-case .s1 { background: var(--wrap-butter); transform: rotate(4deg); }
+.wr-case .s2 { transform: rotate(-1deg); }
+.wr-case .s3 { background: var(--wrap-sky); transform: rotate(3deg); }
+.wr-case .s4 { background: var(--wrap-orange-soft); transform: rotate(-4deg); }
+.wr-case .s5 { background: var(--color-primary); transform: rotate(2deg); }
+.wr-case .more { width: 100%; text-align: center; font-family: var(--font-display); font-size: 1.1rem; color: white; }
+
+/* 가장 좋았던 여행 */
+.wr-polaroid { margin: auto 0; padding: 0.95rem 0.95rem 1.2rem; border-radius: 6px; background: white; color: var(--wrap-ink); transform: rotate(-2deg); }
+.wr-polaroid p { margin: 0.8rem 0.2rem 0; }
+.wr-polaroid .quote { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.4; overflow-wrap: anywhere; }
+.wr-polaroid .from { margin-top: 0.35rem; font-size: 0.95rem; }
+
+/* 새로 칠한 곳 */
+.wr-map { display: block; width: 100%; max-height: 47dvh; margin: auto 0; }
+
+/* 목록(버킷·순간·다음 달) */
+.wr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.55rem; }
+.wr-list li { display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; box-sizing: border-box; padding: 0.5rem 1rem 0.5rem 0.8rem; border-radius: 1.15rem; background: white; font-size: 0.95rem; }
+.wr-list li .wr-svg { width: 2.3rem; flex: none; }
+.wr-list li b { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; line-height: 1.3; overflow-wrap: anywhere; }
+.wr-list li > span { flex: none; }
+.wr-list .tag { padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--wrap-pink); font-size: 0.85rem; }
+
+.wr-list b small { display: block; font-family: 'Gowun Dodum', sans-serif; font-size: 0.9rem; }
+
+/* 달마다 한 장면 */
+.wr-scenes { list-style: none; margin: auto 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
+.wr-scenes li { display: flex; align-items: center; gap: 0.7rem; min-height: 2.7rem; box-sizing: border-box; padding: 0.25rem 0.8rem 0.25rem 1rem; border-radius: 1rem; background: white; }
+.wr-scenes .m { flex: none; width: 2.5rem; font-family: var(--font-display); font-size: 1.1rem; color: var(--wrap-rose); }
+.wr-scenes b { flex: 1; min-width: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-scenes .tag { flex: none; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--wrap-empty); font-size: 0.82rem; }
+.wr-scenes .tag.trip { background: var(--wrap-lavender); }
+.wr-scenes .tag.ann { background: var(--wrap-pink); }
+.wr-scenes .tag.bucket { background: var(--wrap-mint); }
+
+/* 커플 유형 */
+.wr-scene.type .wr-svg { margin-bottom: -1px; }
+.wr-facts { display: flex; gap: 0.5rem; padding: 0 1.5rem calc(4.8rem + var(--rc-bottom)); margin-top: -4.2rem; }
+.wr-scene.type::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; z-index: -1; height: 10rem; background: var(--wrap-orange); }
+.rc-screen.tone-peach { isolation: isolate; }
+
+/* 월간 달력 */
+.wr-month { margin: auto 0; display: flex; flex-direction: column; align-items: center; }
+.wr-month-duo { width: 10.5rem; margin-bottom: -2px; }
+.wr-month-grid { width: 100%; box-sizing: border-box; padding: 1.1rem 0.9rem; border-radius: 1.6rem; background: white; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.wr-month-grid span { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 50%; font-family: var(--font-display); font-size: 1rem; color: var(--wrap-soft-ink); }
+.wr-month-grid .w { aspect-ratio: auto; padding-bottom: 0.2rem; font-size: 0.85rem; }
+.wr-month-grid .on { background: var(--wrap-rose-mid); color: white; }
+.wr-month-grid .trip { background: var(--wrap-violet-soft); color: white; }
+.wr-month-grid .ann { background: var(--wrap-rose); color: white; }
+.wr-month-grid .bf { background: var(--wrap-blue); color: var(--wrap-ink); }
+.wr-month-grid .gf { background: var(--wrap-orange); color: var(--wrap-ink); }
+.wr-month-grid .both { background: var(--wrap-blue); color: var(--wrap-ink); box-shadow: inset 0 0 0 4px var(--wrap-orange); }
+.wr-month-grid .plan { border: 1.5px dashed var(--wrap-rose-mid); }
+.wr-month .wr-legend { margin-top: 0.9rem; padding: 0; justify-content: center; }
+
+/* 저장용 한 장 */
+.wr-share { width: 100%; border-radius: 1.8rem; overflow: hidden; background: white; color: var(--wrap-ink); }
+.wr-share-top { padding: 1.3rem 1.4rem 0; background: var(--wrap-pink); display: flex; flex-direction: column; }
+.wr-share-top .t { font-family: var(--font-display); font-size: 1.3rem; }
+.wr-share-top b { font-family: var(--font-display); font-weight: 400; font-size: 4rem; line-height: 1.1; }
+.wr-share-rows { padding: 0.4rem 1.4rem 0.7rem; }
+.wr-share-rows div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.6rem 0; }
+.wr-share-rows div + div { border-top: 1px solid var(--wrap-pink); }
+.wr-share-rows span { flex: none; }
+.wr-share-rows b { min-width: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1.25; text-align: right; overflow-wrap: anywhere; }
+
+.wr-actions { display: flex; gap: 0.6rem; }
+.wr-actions-end { margin-top: auto; display: flex; flex-direction: column; gap: 0.6rem; }
+.wr-btn { flex: 1; min-height: 52px; padding: 0 0.8rem; border: 2px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font-family: var(--font-display); font-size: 1.05rem; cursor: pointer; }
+.wr-btn.fill { border-color: transparent; background: white; color: var(--wrap-ink); }
+.tone-butter .wr-btn.fill { background: var(--wrap-ink); color: white; }
+.wr-btn:disabled { opacity: 0.6; cursor: default; }
+.wr-bye { margin: 0; text-align: center; font-size: 1rem; }

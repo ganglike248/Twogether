@@ -1,22 +1,19 @@
 // src/components/Recap/RecapPage.jsx
 // /recap/:period — 'YYYY-MM'이면 월간 요약, 'YYYY'면 연말 랩업. 데이터를 읽어 계산한 뒤 스토리 뷰어로 보여줌.
 import React, { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-toastify';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { fetchRecapData } from '../../services/recap/recapData';
 import { buildMonthlyRecap } from '../../services/recap/monthlyRecap';
 import { buildYearRecap } from '../../services/recap/yearRecap';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
-import { captureRecapImage } from '../../services/recap/recapImage';
-import { saveImageFile } from '../../services/fileSave';
+import useRecapSave from './useRecapSave';
 import RecapExport from './RecapExport';
 import RecapStory from './RecapStory';
-import { MonthCalendarCard, MonthNumbersCard, MonthHighlightsCard, MonthNextCard } from './MonthlyCards';
-import {
-  YearCoverCard, YearCalendarCard, YearMonthsCard, YearTripsCard, YearBucketsCard, YearMomentsCard,
-  YearLettersCard, YearWordsCard, YearHabitsCard, YearCompareCard, YearSummaryCard,
-} from './YearCards';
+import { RatioCard } from './wrap/WrapShared';
+import { MonthCalendarCard, MonthCompareCard, MonthMomentsCard, MonthNextCard } from './MonthlyCards';
+import { YearCoverCard, YearCalendarCard, YearStreakCard, YearBestWeekCard, YearWeekdayCard, YearWordsCard, YearSoloCard } from './YearTimeCards';
+import { YearScenesCard, YearTripsCard, YearBestTripCard, YearMapCard, YearBucketsCard, YearAnniversaryCard, YearCompareCard, YearTypeCard, YearShareCard } from './YearStoryCards';
 import './Recap.css';
 
 const parsePeriod = (period) => {
@@ -33,8 +30,8 @@ const RecapPage = () => {
   const location = useLocation();
   const { user, userDoc, partnerDoc, coupleDoc, coupleId } = useAuthContext();
   const [state, setState] = useState({ loading: true, error: '', recap: null });
-  const [saving, setSaving] = useState(false);
-  const exportRef = useRef(null);
+  const stageRef = useRef(null);
+  const save = useRecapSave(period, stageRef);
 
   const parsed = parsePeriod(period);
   const year = parsed?.year ?? null;
@@ -63,20 +60,6 @@ const RecapPage = () => {
     else navigate(-1);
   };
 
-  const saveImage = async () => {
-    if (saving || !exportRef.current) return;
-    setSaving(true);
-    try {
-      const dataUrl = await captureRecapImage(exportRef.current);
-      const result = await saveImageFile({ fileName: `우리두리_${period}${isYear ? '_랩업' : ''}.png`, dataUrl });
-      if (result.saved) toast.success('이미지를 저장했어요');
-    } catch (err) {
-      toast.error(getFriendlyErrorMessage(err, '이미지를 저장하지 못했어요.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   if (!parsed) return <div className="rc-screen rc-center"><p className="rc-d">잘못된 주소예요.</p><button type="button" className="rc-btn" onClick={close}>닫기</button></div>;
   if (state.loading) return <div className="rc-screen rc-center"><p className="rc-d">{what}의 우리를 모으는 중…</p></div>;
   if (state.error || !state.recap) {
@@ -90,40 +73,39 @@ const RecapPage = () => {
     );
   }
 
-  const { recap } = state;
-  if (isYear) {
-    const cards = [
-      <YearCoverCard key="cover" cover={recap.cover} />,
-      <YearCalendarCard key="cal" calendar={recap.calendar} />,
-      recap.monthScenes && <YearMonthsCard key="months" scenes={recap.monthScenes} />,
-      recap.trips && <YearTripsCard key="trips" trips={recap.trips} />,
-      recap.buckets && <YearBucketsCard key="buckets" buckets={recap.buckets} />,
-      recap.moments && <YearMomentsCard key="moments" moments={recap.moments} />,
-      recap.letters && <YearLettersCard key="letters" letters={recap.letters} />,
-      recap.words && <YearWordsCard key="words" words={recap.words} />,
-      recap.habits && <YearHabitsCard key="habits" habits={recap.habits} />,
-      recap.compare && <YearCompareCard key="compare" compare={recap.compare} />,
-      <YearSummaryCard key="summary" summary={recap.summary} onClose={close} onSave={saveImage} saving={saving} />,
-    ].filter(Boolean);
-    return (
-      <>
-        <RecapStory key={period} label={`${year} 우리두리 랩업`} cards={cards} onClose={close} />
-        <RecapExport ref={exportRef} recap={recap} isYear />
-      </>
-    );
-  }
-
-  const cards = [
-    <MonthCalendarCard key="cal" calendar={recap.calendar} />,
-    <MonthNumbersCard key="num" numbers={recap.numbers} />,
-    recap.highlights && <MonthHighlightsCard key="hl" highlights={recap.highlights} />,
-    <MonthNextCard key="next" next={recap.next} onAddEvent={() => navigate(`/calendar/event/new/${recap.next.year}-${String(recap.next.month).padStart(2, '0')}-01`, { state: { modal: true } })} onSave={saveImage} saving={saving} />,
-  ].filter(Boolean);
+  const { recap: r } = state;
+  const goAddEvent = () => navigate(`/calendar/event/new/${r.next.year}-${String(r.next.month).padStart(2, '0')}-01`, { state: { modal: true } });
+  // [이름, 바탕색, 카드, 장면 저장 제외] — 데이터가 없으면 그 장은 건너뜀
+  const cards = (isYear ? [
+    ['cover', 'pink', <YearCoverCard cover={r.cover} />],
+    r.ratio?.parts.length > 1 && ['ratio', 'white', <RatioCard ratio={r.ratio} period="올해" />],
+    r.calendar && ['calendar', 'white', <YearCalendarCard calendar={r.calendar} />],
+    r.streak && ['streak', 'rose', <YearStreakCard streak={r.streak} />],
+    r.bestWeek && ['week', 'butter', <YearBestWeekCard week={r.bestWeek} />],
+    r.weekday && ['weekday', 'white', <YearWeekdayCard weekday={r.weekday} />],
+    r.words && ['words', 'sky', <YearWordsCard words={r.words} />],
+    r.soloMonths && ['solo', 'white', <YearSoloCard solo={r.soloMonths} />],
+    r.scenes && ['scenes', 'peach', <YearScenesCard scenes={r.scenes} />],
+    r.trips && ['trips', 'lavender', <YearTripsCard trips={r.trips} />],
+    r.bestTrip && ['bestTrip', 'sea', <YearBestTripCard trip={r.bestTrip} />],
+    r.map && ['map', 'white', <YearMapCard map={r.map} />],
+    r.buckets && ['buckets', 'mint', <YearBucketsCard buckets={r.buckets} />],
+    r.anniversaries && ['anniversaries', 'butter', <YearAnniversaryCard anniversaries={r.anniversaries} />],
+    r.compare && ['compare', 'primary', <YearCompareCard compare={r.compare} />],
+    ['type', 'peach', <YearTypeCard type={r.type} />],
+    ['share', 'rose', <YearShareCard summary={r.summary} onClose={close} save={save} />, true],
+  ] : [
+    ['calendar', 'pink', <MonthCalendarCard calendar={r.calendar} solo={r.ratio?.parts || []} />],
+    r.ratio?.parts.length > 1 && ['ratio', 'white', <RatioCard ratio={r.ratio} period={`${r.month}월`} />],
+    r.compare && ['compare', 'primary', <MonthCompareCard compare={r.compare} />],
+    r.moments && ['moments', 'lavender', <MonthMomentsCard moments={r.moments} month={r.month} />],
+    ['next', 'butter', <MonthNextCard next={r.next} onAddEvent={goAddEvent} save={save} />],
+  ]).filter(Boolean).map(([key, tone, node, noShot]) => ({ key, tone, node, noShot: !!noShot }));
 
   return (
     <>
-      <RecapStory key={period} label={`${year}년 ${month}월의 우리`} cards={cards} onClose={close} />
-      <RecapExport ref={exportRef} recap={recap} isYear={false} />
+      <RecapStory key={period} label={isYear ? `${year} 우리두리 랩업` : `${year}년 ${month}월의 우리`} cards={cards} onClose={close} save={save} />
+      <RecapExport ref={stageRef} wanted={save.wanted} cards={cards} summary={r.summary} />
     </>
   );
 };

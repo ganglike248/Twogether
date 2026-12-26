@@ -73,6 +73,36 @@
   --xmas-snow-shadow: rgba(120, 150, 190, 0.45);
   --xmas-shadow: rgba(60, 40, 50, 0.3);
   --color-holiday-background: rgba(232, 67, 90, 0.07);
+  /* 월간 요약·연말 랩업(components/Recap/wrap) — 장마다 바탕색 하나 + 두 캐릭터(파랑=members[0], 주황=members[1]) */
+  --wrap-ink: #3a2a30;
+  --wrap-soft-ink: #6b585f;
+  --wrap-rose: #b94a67;
+  --wrap-rose-mid: #e8637f;
+  --wrap-pink: #ffd6e0;
+  --wrap-pink-pale: #ffeaee;
+  --wrap-empty: #f3ecee;
+  --wrap-heart: #e8505b;
+  --wrap-butter: #f9dc8c;
+  --wrap-butter-dark: #f0c75e;
+  --wrap-sky: #c9ddea;
+  --wrap-sea: #3f6c8c;
+  --wrap-mint: #b5ead7;
+  --wrap-peach: #ffdccb;
+  --wrap-lavender: #e8d7f1;
+  --wrap-violet: #8e6bb0;
+  --wrap-violet-dark: #7c5a9e;
+  --wrap-violet-soft: #a98bc4;
+  --wrap-blue: #8fb1cc;
+  --wrap-blue-dark: #7599b6;
+  --wrap-blue-soft: #c5d8e6;
+  --wrap-blue-deep: #4f7898;
+  --wrap-orange: #f5a882;
+  --wrap-orange-dark: #e08e66;
+  --wrap-orange-soft: #fad3bf;
+  --wrap-orange-deep: #d9703f;
+  --wrap-hill: #7fa68c;
+  --wrap-hill-dark: #6b9079;
+  --wrap-sand: #f3e3c0;
   --color-holiday-border: rgba(232, 67, 90, 0.15);
   --color-action-created: #4CAF50;
   --color-action-updated: #FF9800;
@@ -200,6 +230,7 @@ body {
 #root .sm-page-title,
 #root .acc-title,
 #root .rc-h,
+#root .wr-a,
 #root .trv-q,
 #root .trip-end-t,
 #root .trc-title,

@@ -26,14 +26,19 @@ const buildFontEmbedCss = async (text) => {
   return css;
 };
 
-/** node를 PNG data URL로 */
-export const captureRecapImage = async (node) => {
+/** 요소들을 PNG data URL 배열로 — 글꼴은 전체 글자를 모아 한 번만 받고, 메모리를 아끼려고 한 장씩 차례로 만듦 */
+export const captureRecapImages = async (nodes, onProgress) => {
   let fontEmbedCSS = '';
   try {
-    fontEmbedCSS = await buildFontEmbedCss(node.textContent || '');
+    fontEmbedCSS = await buildFontEmbedCss(nodes.map(n => n.textContent || '').join(''));
   } catch {
     fontEmbedCSS = ''; // 빈 문자열이면 html-to-image가 폰트를 따로 찾지 않음 → 시스템 폰트
   }
-  const backgroundColor = getComputedStyle(node).backgroundColor || 'white'; // .rc-export 배경과 같게
-  return toPng(node, { pixelRatio: 2, backgroundColor, fontEmbedCSS, cacheBust: true });
+  const out = [];
+  for (const node of nodes) {
+    onProgress?.(out.length + 1, nodes.length);
+    const backgroundColor = getComputedStyle(node).backgroundColor || 'white'; // 장마다 바탕색 그대로
+    out.push(await toPng(node, { pixelRatio: 2, backgroundColor, fontEmbedCSS, cacheBust: true }));
+  }
+  return out;
 };

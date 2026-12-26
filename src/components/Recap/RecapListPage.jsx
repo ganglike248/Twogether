@@ -8,6 +8,7 @@ import { fetchRecapData } from '../../services/recap/recapData';
 import { listRecapMonths } from '../../services/recap/monthlyRecap';
 import { listRecapYears } from '../../services/recap/yearRecap';
 import { isDateEvent } from '../../services/recap/recapDates';
+import { getLocalDateStr } from '../../utils/dataUtils';
 import { getFriendlyErrorMessage } from '../../utils/errorMessages';
 import MenuPageHeader from '../common/MenuPage';
 import '../common/MenuPage.css';
@@ -27,7 +28,8 @@ const RecapListPage = () => {
       .then(data => {
         if (!alive) return;
         const counts = {};
-        data.events.forEach(e => { const k = e.startStr.slice(0, 7); const c = counts[k] || (counts[k] = { dates: 0, solo: 0 }); c[isDateEvent(e) ? 'dates' : 'solo'] += 1; });
+        const todayStr = getLocalDateStr();
+        data.events.filter(e => e.startStr <= todayStr).forEach(e => { const k = e.startStr.slice(0, 7); const c = counts[k] || (counts[k] = { dates: 0, solo: 0 }); c[isDateEvent(e) ? 'dates' : 'solo'] += 1; });
         setState({ loading: false, error: '', months: listRecapMonths(data), years: listRecapYears(data), counts });
       })
       .catch(err => alive && setState({ loading: false, error: getFriendlyErrorMessage(err, '목록을 불러오지 못했어요.'), months: [], years: [], counts: {} }));

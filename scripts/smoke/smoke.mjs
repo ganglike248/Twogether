@@ -39,6 +39,7 @@ const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
 const today = new Date();
 const thisMonth = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
+const lastYear = today.getFullYear() - 1;
 const prev = new Date(today.getFullYear(), today.getMonth() - 1, 15);
 const prevMonth = `${prev.getFullYear()}-${pad(prev.getMonth() + 1)}`;
 
@@ -86,6 +87,11 @@ const seed = async () => {
   await ev('e2', `${thisMonth}-02`, '전시 보기');
   await ev('e3', `${prevMonth}-05`, '지난달 카페');
   await ev('e4', `${prevMonth}-20`, '지난달 영화');
+  // 연말 랩업 점검용 — 작년 일정(함께 6 + 각자 3)
+  for (const [i, d] of ['05-04', '05-05', '05-11', '05-18', '09-07', '10-12'].entries()) await ev(`ly${i}`, `${lastYear}-${d}`, i % 2 ? '작년 카페' : '작년 영화 카페');
+  for (const [i, type] of ['boyfriend', 'boyfriend', 'girlfriend'].entries()) {
+    await put(`events/lys${i}`, { title: '각자 일정', start: `${lastYear}-03-0${i + 1}T10:00`, end: `${lastYear}-03-0${i + 1}T12:00`, eventType: type, coupleId: c, createdBy: a, createdAt: now, updatedAt: now });
+  }
   const tripBase = { coupleId: c, createdBy: a, createdAt: now, updatedAt: now, budget: 0, description: '' };
   await put('trips/t1', { ...tripBase, title: '강릉 바다 여행', destination: '강릉', startDate: ymd(addDays(-6)), endDate: ymd(addDays(-4)), status: 'completed', regions: [{ sido: '51', sgg: '51150' }] });
   await put('trips/t2', { ...tripBase, title: '제주 여행', destination: '제주도', startDate: ymd(addDays(20)), endDate: ymd(addDays(22)), status: 'planning', regions: [] });
@@ -145,6 +151,34 @@ const startVite = () => new Promise((resolve, reject) => {
 const NOISE = [/이전 커플 목록 조회 실패/, /* 콜러블 함수(functions 에뮬레이터 안 띄움) */ /messaging/i, /fcm/i, /firebase-messaging/i, /Failed to load resource/i, /fonts\.g/i, /sentry/i, /installations/i, /Notification/i, /service worker/i, /favicon/i, /404/];
 
 // ── 점검 목록 ──
+// 요약 스토리를 '다음'으로 끝까지 넘기며 장마다 제목이 있는지 보고, 마지막 장에서 이미지 저장까지
+const flipRecap = async (p, lastText) => {
+  const save = async (button) => {
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.getByRole('button', { name: button }).click()]);
+    if (process.env.SMOKE_SHOT) await dl.saveAs(`${process.env.SMOKE_SHOT}/${dl.suggestedFilename()}`);
+  };
+  await save('이 장면 이미지로 저장');
+  const next = p.locator('.rc-next');
+  let scenes = lastText === '다 봤어요' ? 0 : 1; // 연말 마지막 장(한 장 요약)은 장면이 아니라 요약 이미지로 저장됨
+  for (let i = 0; i < 20 && await next.count(); i++) {
+    if (!(await p.locator('.rc-card h1').innerText()).trim()) throw new Error(`${i + 1}번째 장에 제목이 없어요`);
+    await next.click();
+    scenes += 1;
+  }
+  await p.getByRole('button', { name: lastText }).waitFor({ timeout: 3000 });
+  await save('한 장 요약 저장');
+  await p.getByRole('button', { name: '모든 장면 저장' }).waitFor({ timeout: 5000 });
+  const files = [];
+  const onDownload = (d) => files.push(d);
+  p.on('download', onDownload);
+  await p.getByRole('button', { name: '모든 장면 저장' }).click();
+  for (let i = 0; i < 100 && files.length < scenes + 1; i++) await p.waitForTimeout(300);
+  await p.waitForTimeout(600);
+  p.off('download', onDownload);
+  if (files.length !== scenes + 1) throw new Error(`모든 장면 저장: ${scenes + 1}장이어야 하는데 ${files.length}장`);
+  if (process.env.SMOKE_SHOT) for (const d of files) await d.saveAs(`${process.env.SMOKE_SHOT}/all/${d.suggestedFilename()}`);
+};
+
 const CHECKS = [
   { name: '홈', path: '/', expect: '우리 이야기', act: async (p) => { await p.getByRole('button', { name: '우리 이야기' }).click(); await p.getByText('봉인 편지함').first().waitFor({ timeout: 8000 }); } },
   { name: '홈 · 여행 기록 카드', path: '/', expect: '어땠어요?' },
@@ -382,7 +416,8 @@ const CHECKS = [
     await p.locator('.tl-travel-icon[aria-label*="도보"]').first().waitFor({ timeout: 3000 });
   } },
   { name: '지난 요약 목록', path: '/recap', expect: '지난 요약' },
-  { name: '월간 요약', path: `/recap/${prevMonth}`, expect: '채웠어요' },
+  { name: '월간 요약(끝까지 넘기고 이미지 저장)', path: `/recap/${prevMonth}`, expect: '함께', act: (p) => flipRecap(p, '일정 추가하기') },
+  { name: '연말 랩업(끝까지 넘기고 이미지 저장)', path: `/recap/${lastYear}`, expect: `${lastYear}년`, act: (p) => flipRecap(p, '다 봤어요') },
   { name: '봉인 편지함', path: '/letters' },
   { name: '설정', path: '/settings', expect: '알림 설정' },
   { name: '알림 설정', path: '/notification-settings', expect: '알림 받기' }, // 종류별 목록은 알림이 켜졌을 때만 보임(테스트 브라우저는 권한 없음)

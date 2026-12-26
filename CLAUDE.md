@@ -177,9 +177,12 @@
 **돌림판**(`Wheel/`, v1.0.38 리디자인): `WheelModal`(흐름·후보 상태) + `WheelSelectStep`(직접 적기·버킷 담기) + `WheelSpinStep`(SVG 원판, CSS transform 회전).
 마지막 후보는 로컬스토리지 `twogether_wheel_last`에 기억, 후보 2개 이상일 때만 돌리기, 결과 자동 사라짐 없음, "이건 빼고"로 이번 판에서 제외
 
-**월간 요약/연말 랩업**(`Recap/`, `services/recap/`): 계산은 순수 함수(`monthlyRecap.js`), `events`만 읽음(개인 `personal_events` 제외), 내용 없는 카드는 null → 생략.
-**"함께한" 숫자(일정 수·함께한 날·요일·연속 주·키워드·비교)는 커플 일정만**(`recapDates.js`의 `isDateEvent`), 남자친구·여자친구 일정은 `soloCounts`로 따로 표시 — 반복 일정은 매번 셈.
-요약이 생기는 기준은 종류 무관 공유 일정 수(월간 1개 이상, 연말 5개 이상 — 각자 일정만 있어도 만듦, 서버 `sendRecapNotifications`도 같은 기준). `/recap`(목록, 설정에서 진입) · `/recap/:period`(Layout 밖 스토리). 홈 '우리 이야기' 카드는 월간 말일~다음 달 7일, 랩업 12/31~1/7(`recapWindow.js`). 계산은 `monthlyRecap.js`/`yearRecap.js`
+**월간 요약/연말 랩업**(`Recap/`, `services/recap/`): **한 장에 이야기 하나**(질문 → 큰 답 → 한 줄 → 그림 하나, 장마다 바탕색 `tone-*`) — 연말 최대 17장·월간 최대 5장, 데이터가 없는 장은 null → 생략. 장 순서·바탕색은 `RecapPage`, 그림 부품은 `Recap/wrap/`(두 캐릭터 파랑=members[0]·주황=members[1], 색 `--wrap-*`는 `index.css`).
+계산은 순수 함수(`yearRecap.js`/`monthlyRecap.js`, 말 바꾸기 `recapPhrases.js`, 테스트 `yearRecap.test.js`), `events`만 읽음(개인 `personal_events` 제외).
+**"함께한" 숫자는 커플 일정 + 여행만**(`isDateEvent`), 남자친구·여자친구 일정은 `soloCounts`로 따로 — 반복 일정은 매번 셈. **오늘까지만 셈**(남은 계획은 월간 달력에 점선), 작년·지난달 비교도 같은 날짜까지.
+요약이 생기는 기준은 종류 무관 공유 일정 수(월간 1개 이상, 연말 5개 이상 — 서버 `sendRecapNotifications`도 같은 기준).
+커플 유형은 `coupleType.js`의 12가지(기준을 가장 크게 넘긴 하나, 없으면 '소소한 하루') — 추가하면 `wrap/TypeIcon.jsx` 아이콘도. 편지·긴 메모·계절 장은 뺌(편지는 사용자 결정).
+`/recap`(목록, 설정에서 진입) · `/recap/:period`(Layout 밖 스토리). 홈 '우리 이야기' 카드는 월간 말일~다음 달 7일, 랩업 12/31~1/7(`recapWindow.js`). 이미지 저장은 `useRecapSave`(이 장면 / 한 장 요약 `SharePaper` / 모든 장면) — 저장할 장만 `RecapExport`가 화면 밖에 390×844로 잠깐 그림
 
 **기타**: MemoryList 검색은 300ms 디바운스 + `searchGenerationRef`, `fetchMoreSearchResults`의 finally는 무조건 리셋.
 생리주기 기능은 Play 건강 앱 정책으로 제거됨(되살리려면 Play 선언·개인정보처리방침 함께 갱신). `/privacy`·`/terms`·`/account-deletion`은 로그인 불필요
