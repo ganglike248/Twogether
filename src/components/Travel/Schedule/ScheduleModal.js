@@ -1,90 +1,113 @@
-// src/components/Travel/ScheduleModal.js
+// src/components/Travel/Schedule/ScheduleModal.js
+// 일정 추가·수정 창 — 모든 일정이 같은 칸을 쓰고, 종류를 고르면 관련된 칸만 열림(나머지는 아래 '옵션 추가').
+// 칸 구성·영업시간·저장 값 계산은 scheduleFields.js(순수 함수).
 import React, { useState, useEffect } from 'react';
-import { SCHEDULE_CATEGORIES } from './scheduleCategories';
-import { normalizeScheduleLink, splitScheduleLink } from './scheduleLink';
+import {
+    MdAccessTime, MdEditNote, MdEventNote, MdFlight, MdLink, MdPayments,
+} from 'react-icons/md';
 import { toast } from 'react-toastify';
+import { SCHEDULE_CATEGORIES } from './scheduleCategories';
+import { normalizeScheduleLink } from './scheduleLink';
+import {
+    SECTIONS, hasHours, isMoveCategory, isSectionFilled, isSectionOpen, isSpanCategory, toForm, toScheduleData,
+} from './scheduleFields';
+import HoursField from './HoursField';
+import LinkField from './LinkField';
 import './ScheduleModal.css';
-import { addCommas, formatInputNumber, removeCommas } from '../../../utils/numberFormat';
-import AutoGrowTextarea from '../../common/AutoGrowTextarea';
-import LinkFillCard from '../Decisions/LinkFillCard';
-import useLinkFillCollapsed from '../../../hooks/useLinkFillCollapsed';
-import useLinkFill from '../../../hooks/useLinkFill';
+import { formatInputNumber, removeCommas } from '../../../utils/numberFormat';
 import { parseSharedText } from '../../../utils/sharedTextParser';
-// LinkFillCard의 스타일(.lfc*, .ofs-field/.ofs-input/.ofs-divider)은 선택 사항 시트 CSS에 있음
-import '../Decisions/OptionFormSheet.css';
+import AutoGrowTextarea from '../../common/AutoGrowTextarea';
+import useLinkFill from '../../../hooks/useLinkFill';
 import { useDialog } from '../../../hooks/useDialog';
 
-// 비어 있는 칸만 채움 — 선택 사항 후보 추가와 같은 규칙(이미 적은 내용은 덮어쓰지 않음, 사용자 결정)
-const fillEmpty = (prev, values) => {
-    const next = { ...prev };
-    Object.entries(values).forEach(([field, value]) => {
-        if (value && !String(prev[field] || '').trim()) next[field] = value;
-    });
-    return next;
-};
-// day: 지금 보고 있는 Day(새 일정의 기본값이자 수정 중인 일정이 원래 있던 날), dayOptions: [{ day, label }] —
-// 날짜를 바꿔 저장하면 onSave(data, 바꾼 day)로 넘겨서 TripDetail이 다른 날로 옮김(v1.0.24~)
-const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOptions = [] }) => {
-  const dialogRef = useDialog(isOpen, onClose);
-    const [formData, setFormData] = useState({
-        time: '',
-        endTime: '',
-        title: '',
-        description: '',
-        location: '',
-        url: '',
-        cost: '',
-        category: '',
-    });
+const SECTION_ICONS = { link: MdLink, hours: MdAccessTime, flight: MdFlight, booking: MdEventNote, cost: MdPayments, memo: MdEditNote };
+
+const FILL_LABELS = { title: '제목', location: '위치', hours: '영업시간', description: '메모' };
+
+// 이름 + 값 한 줄
+const Row = ({ label, id, value, onChange, onRemove, children, ...input }) => (
+    <div className="smf-row">
+        <label className="smf-label" htmlFor={id}>{label}</label>
+        {children}
+        <input id={id} type="text" className="smf-input" value={value} onChange={(e) => onChange(e.target.value)} {...input} />
+        {onRemove && <button type="button" className="smf-remove" onClick={onRemove} aria-label={`${label} 빼기`}>×</button>}
+    </div>
+);
+
+// day: 지금 보고 있는 Day(새 일정의 기본값이자 수정 중인 일정이 원래 있던 날), dayOptions: [{ day, label }],
+// weekdayOf(day): 월=0 … 일=6 — 날짜를 바꿔 저장하면 onSave(data, 바꾼 day)로 넘겨서 TripDetail이 다른 날로 옮김
+const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOptions = [], weekdayOf = () => 0 }) => {
+    const dialogRef = useDialog(isOpen, onClose);
+    const [formData, setFormData] = useState(() => toForm(schedule));
+    const [opened, setOpened] = useState({});
+    const [filledText, setFilledText] = useState('');
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [targetDay, setTargetDay] = useState(day);
-    // 새 일정(schedule === null)에만 "링크로 자동 채우기"(v1.0.24~) — 후보에서 옮겨 온 일정은 이미 채워져 있어 안 띄움
-    const isNew = !schedule;
-    const linkFill = useLinkFill({ url: formData.url, onUrlChange: (url) => {
-        setFormData(prev => ({ ...prev, url }));
-        setErrors(prev => ({ ...prev, url: '' }));
-    } });
-    const [linkCollapsed, toggleLinkCollapsed] = useLinkFillCollapsed();
+
+    const setField = (field, value) => {
+        setFormData(prev => ({ ...prev, [field]: value }));
+        setErrors(prev => (prev[field] ? { ...prev, [field]: '' } : prev));
+    };
+    const linkFill = useLinkFill({ url: formData.url, onUrlChange: (url) => setField('url', url) });
 
     useEffect(() => {
-        setShowDeleteConfirm(false);
-        if (schedule) {
-            const { url, description } = splitScheduleLink(schedule);
-            setFormData({
-                time: schedule.time || '',
-                endTime: schedule.endTime || '',
-                title: schedule.title || '',
-                description,
-                location: schedule.location || '',
-                url,
-                cost: schedule.cost ? addCommas(schedule.cost) : '',
-                category: schedule.category || '',
-            });
-        } else {
-            setFormData({
-                time: '',
-                endTime: '',
-                title: '',
-                description: '',
-                location: '',
-                url: '',
-                cost: '',
-                category: '',
-            });
-        }
+        setFormData(toForm(schedule));
+        setOpened({});
         setErrors({});
+        setShowDeleteConfirm(false);
         linkFill.reset();
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- 모달 대상이 바뀔 때만 링크 카드 초기화
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- 모달 대상이 바뀔 때만 초기화
     }, [schedule]);
 
-    // 링크 정보 → 제목·위치·설명의 빈 칸만 채움(일정엔 사진 칸이 없어 대표 사진은 안 씀)
+    useEffect(() => {
+        if (isOpen) setTargetDay(day);
+    }, [isOpen, day, schedule]);
+
+    const { category } = formData;
+    const spans = isSpanCategory(category);
+    const stay = category === 'stay';
+    const moves = isMoveCategory(category);
+    const showRoute = moves || !!(formData.from || formData.to);
+    const showLocation = !moves || !!formData.location;
+    const lastDay = dayOptions.length || day;
+    // 숙소는 하룻밤이 기본, 항공은 같은 날 도착이 기본
+    const endDay = Math.min(lastDay, Math.max(targetDay, formData.endDay || (stay ? targetDay + 1 : targetDay)));
+
+    // 시작일을 바꾸면 끝나는 날도 같은 간격으로 따라감
+    const changeDay = (next) => {
+        setFormData(prev => (prev.endDay ? { ...prev, endDay: Math.min(lastDay, prev.endDay + next - targetDay) } : prev));
+        setTargetDay(next);
+    };
+
+    const pickCategory = (key) => {
+        setField('category', category === key ? '' : key);
+        // 직접 연 칸은 그대로 두고, 접어 둔 것만 새 종류 기준으로 다시 정함
+        setOpened(prev => Object.fromEntries(Object.entries(prev).filter(([, value]) => value)));
+    };
+
+    // 비어 있는 칸만 채움 — 이미 적은 내용은 덮어쓰지 않음(사용자 결정)
+    const fillEmpty = (values) => {
+        const keys = Object.keys(values).filter((key) => (
+            key === 'hours' ? hasHours(values.hours) && !hasHours(formData.hours) : values[key] && !formData[key].trim()
+        ));
+        if (keys.length) setFormData(prev => ({ ...prev, ...Object.fromEntries(keys.map(key => [key, values[key]])) }));
+        return keys;
+    };
+
+    // 링크 정보 → 빈 칸. memo·hours는 새 서버 값이고, 없으면(예전 서버) 설명을 통째로 메모에 넣음
     const applyPreview = (preview) => {
-        const values = { title: preview.title, location: preview.address, description: preview.description };
-        const next = fillEmpty(formData, values);
-        setFormData(prev => fillEmpty(prev, values));
-        return Object.keys(values).some(f => next[f] !== formData[f]);
+        const keys = fillEmpty({
+            title: preview.title,
+            location: preview.address,
+            hours: preview.hours,
+            description: preview.memo ?? preview.description,
+        });
+        setFilledText(keys.length
+            ? `빈 칸을 채웠어요: ${keys.map(key => FILL_LABELS[key]).join(', ')}`
+            : '새로 채울 내용이 없어요');
+        return keys.length > 0;
     };
 
     // 네이버지도 등 공유 문구를 붙여넣으면 링크/제목/위치로 나눠 넣음
@@ -93,28 +116,21 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         if (!parsed) return;
         e.preventDefault();
         if (parsed.url) linkFill.changeUrl(parsed.url);
-        setFormData(prev => fillEmpty(prev, { title: parsed.title, location: parsed.address }));
+        fillEmpty({ title: parsed.title, location: parsed.address });
     };
-
-    // 모달을 열 때마다 날짜는 지금 보고 있는 Day로 초기화
-    useEffect(() => {
-        if (isOpen) setTargetDay(day);
-    }, [isOpen, day, schedule]);
 
     const validateForm = () => {
         const newErrors = {};
-        if (!formData.title.trim()) {
-            newErrors.title = '일정 제목을 입력해주세요';
-        }
-        if (formData.time && formData.endTime && formData.time >= formData.endTime) {
-            newErrors.endTime = '종료 시간은 시작 시간보다 늦어야 해요';
+        if (!formData.title.trim()) newErrors.title = '제목을 입력해 주세요';
+        // 항공은 시차 때문에 도착 시각이 더 이를 수 있어 검사하지 않음
+        const sameDay = !spans || (stay && endDay === targetDay);
+        if (sameDay && formData.time && formData.endTime && formData.time >= formData.endTime) {
+            newErrors.endTime = stay ? '체크아웃은 체크인보다 늦어야 해요' : '종료 시간은 시작 시간보다 늦어야 해요';
         }
         if (formData.cost && (isNaN(removeCommas(formData.cost)) || removeCommas(formData.cost) < 0)) {
-            newErrors.cost = '올바른 비용을 입력해주세요';
+            newErrors.cost = '올바른 비용을 입력해 주세요';
         }
-        if (normalizeScheduleLink(formData.url) === null) {
-            newErrors.url = '링크 주소를 확인해 주세요';
-        }
+        if (normalizeScheduleLink(formData.url) === null) newErrors.url = '링크 주소를 확인해 주세요';
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
@@ -124,12 +140,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         if (!validateForm()) return;
         setLoading(true);
         try {
-            const scheduleData = {
-                ...formData,
-                url: normalizeScheduleLink(formData.url),
-                cost: formData.cost ? parseInt(removeCommas(formData.cost)) : 0,
-                completed: schedule?.completed || false
-            };
+            const scheduleData = { ...toScheduleData({ ...formData, endDay }, targetDay), completed: schedule?.completed || false };
             if (schedule?.id) scheduleData.id = schedule.id;
             await onSave(scheduleData, targetDay);
         } catch (error) {
@@ -145,257 +156,208 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         onClose();
     };
 
-    const handleChange = (field, value) => {
-        let processedValue = value;
-        if (field === 'cost') processedValue = formatInputNumber(value);
-        setFormData(prev => ({ ...prev, [field]: processedValue }));
-        if (errors[field]) setErrors(prev => ({ ...prev, [field]: '' }));
-    };
-
     if (!isOpen) return null;
+
+    const isSectionShown = (key) => isSectionOpen(formData, key, opened);
+    const closer = (key) => (isSectionFilled(formData, key) ? undefined : () => setOpened(prev => ({ ...prev, [key]: false })));
+    const closedSections = SECTIONS.filter(({ key }) => !isSectionShown(key));
+    const weekday = weekdayOf(targetDay);
+
+    const daySelect = (id, label, value, onChange, from = 1) => (
+        <select id={id} className="smf-input smf-select" aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
+            {dayOptions.filter(o => o.day >= from).map((o) => <option key={o.day} value={o.day}>{o.label}</option>)}
+        </select>
+    );
+    const timeInput = (id, label, field) => (
+        <input
+            id={id}
+            type="time"
+            className="smf-input smf-time"
+            aria-label={label}
+            value={formData[field]}
+            onChange={(e) => {
+                setField(field, e.target.value);
+                setErrors(prev => ({ ...prev, endTime: '' }));
+            }}
+        />
+    );
 
     return (
         <div className="schedule-modal-overlay">
-            <div className="schedule-modal-container" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true">
+            <div
+                className="schedule-modal-container"
+                ref={dialogRef}
+                tabIndex={-1}
+                role="dialog"
+                aria-modal="true"
+                aria-label={schedule?.id ? '일정 수정' : '새 일정 추가'}
+            >
                 <div className="schedule-modal-header">
-                    <h2 className="schedule-modal-title">
-                        {schedule?.id ? '일정 수정' : '새 일정 추가'}
-                    </h2>
+                    <h2 className="schedule-modal-title">{schedule?.id ? '일정 수정' : '새 일정 추가'}</h2>
                     <button type="button" className="schedule-modal-close" onClick={onClose} aria-label="닫기">&times;</button>
                 </div>
 
-                <form onSubmit={handleSubmit}>
+                <form className="schedule-modal-form" onSubmit={handleSubmit} noValidate>
                     <div className="schedule-modal-body">
-                        {isNew && (
+                        <input
+                            id="schedule-title"
+                            type="text"
+                            className="smf-title"
+                            aria-label="제목 (필수)"
+                            aria-invalid={!!errors.title}
+                            value={formData.title}
+                            onChange={(e) => setField('title', e.target.value)}
+                            placeholder="제목을 입력하세요."
+                        />
+                        {errors.title && <div className="smf-note bad" role="alert">{errors.title}</div>}
+
+                        <span className="smf-heading" id="schedule-category-label">종류</span>
+                        <div className="smf-categories" role="group" aria-labelledby="schedule-category-label">
+                            {SCHEDULE_CATEGORIES.map(({ key, label, color, Icon: icon }) => {
+                                const on = category === key;
+                                return (
+                                    <button
+                                        key={key}
+                                        type="button"
+                                        className={`smf-category ${on ? 'on' : ''} ${category && !on ? 'dim' : ''}`}
+                                        style={{ '--cat': color }}
+                                        aria-pressed={on}
+                                        onClick={() => pickCategory(key)}
+                                    >
+                                        {React.createElement(icon, { 'aria-hidden': true })}
+                                        <span>{label}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        {spans ? (
                             <>
-                                <LinkFillCard
-                                    url={linkFill.url}
-                                    status={linkFill.status}
-                                    changed={linkFill.changed}
-                                    fetching={linkFill.fetching}
-                                    canFetch={linkFill.canFetch}
-                                    onChangeUrl={linkFill.changeUrl}
-                                    onPasteUrl={handleLinkPaste}
-                                    onFetch={() => linkFill.fetchInto(applyPreview)}
-                                    onEdit={linkFill.edit}
-                                    description="네이버지도 등 공유 링크로 제목·위치·설명을 채워요"
-                                    collapsed={linkCollapsed}
-                                    onToggleCollapse={toggleLinkCollapsed}
-                                    elapsed={linkFill.elapsed}
-                                    onCancel={linkFill.cancel}
-                                />
-                                {linkFill.status !== 'filled' && !linkCollapsed && (
-                                    <div className="ofs-divider">
-                                        <span />{linkFill.status === 'failed' ? '직접 입력' : '또는 직접 입력'}<span />
-                                    </div>
-                                )}
+                                <div className="smf-row">
+                                    <label className="smf-label" htmlFor="schedule-day">{stay ? '체크인' : '출발'}</label>
+                                    {daySelect('schedule-day', `${stay ? '체크인' : '출발'} 날짜`, targetDay, changeDay)}
+                                    {timeInput('schedule-time', `${stay ? '체크인' : '출발'} 시간`, 'time')}
+                                </div>
+                                <div className="smf-row">
+                                    <label className="smf-label" htmlFor="schedule-end-day">{stay ? '체크아웃' : '도착'}</label>
+                                    {daySelect('schedule-end-day', `${stay ? '체크아웃' : '도착'} 날짜`, endDay, (d) => setField('endDay', d), targetDay)}
+                                    {timeInput('schedule-end-time', `${stay ? '체크아웃' : '도착'} 시간`, 'endTime')}
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="smf-row">
+                                    <label className="smf-label" htmlFor="schedule-day">날짜</label>
+                                    {daySelect('schedule-day', '날짜', targetDay, changeDay)}
+                                </div>
+                                <div className="smf-row">
+                                    <label className="smf-label" htmlFor="schedule-time">시간</label>
+                                    {timeInput('schedule-time', moves ? '출발 시간' : '시작 시간', 'time')}
+                                    <span className="smf-dash" aria-hidden="true">–</span>
+                                    {timeInput('schedule-end-time', moves ? '도착 시간' : '종료 시간', 'endTime')}
+                                </div>
                             </>
                         )}
-                        {/* 순서: 제목 → 종류 → 날짜·시간 → 위치 → 링크 → 설명 → 비용(무엇을 → 언제 → 어디서) */}
-                        <div className="schedule-modal-form-group">
-                            <label className="schedule-modal-form-label" htmlFor="schedule-title">
-                                일정 제목 <span className="schedule-modal-required">*</span>
-                            </label>
-                            <input
-                                id="schedule-title"
-                                type="text"
-                                value={formData.title}
-                                onChange={(e) => handleChange('title', e.target.value)}
-                                placeholder="예: 성산일출봉 관람"
-                                className={errors.title ? 'schedule-modal-error' : ''}
-                            />
-                            {errors.title && <span className="schedule-modal-error-text">{errors.title}</span>}
-                        </div>
+                        {errors.endTime && <div className="smf-note bad" role="alert">{errors.endTime}</div>}
+                        {schedule?.id && targetDay !== day && (
+                            <div className="smf-note">저장하면 Day {day}에서 Day {targetDay}로 옮겨져요</div>
+                        )}
 
-                        {/* 일정 종류 — 선택 사항, 다시 누르면 해제 */}
-                        <div className="schedule-modal-form-group">
-                            <span className="schedule-modal-form-label" id="schedule-category-label">종류</span>
-                            <div className="schedule-category-chips" role="group" aria-labelledby="schedule-category-label">
-                                {SCHEDULE_CATEGORIES.map(({ key, label, color, bg, Icon: icon }) => {
-                                    const on = formData.category === key;
-                                    return (
-                                        <button
-                                            key={key}
-                                            type="button"
-                                            className={`schedule-category-chip${on ? ' on' : ''}`}
-                                            style={on ? { color, background: bg, borderColor: color } : undefined}
-                                            aria-pressed={on}
-                                            onClick={() => handleChange('category', on ? '' : key)}
-                                        >
-                                            {React.createElement(icon, { 'aria-hidden': true })}
+                        {showRoute && (
+                            <div className="smf-row">
+                                <label className="smf-label" htmlFor="schedule-from">구간</label>
+                                <input id="schedule-from" type="text" className="smf-input" aria-label="출발지" value={formData.from} onChange={(e) => setField('from', e.target.value)} placeholder="출발" />
+                                <span className="smf-dash smf-arrow" aria-hidden="true">→</span>
+                                <input type="text" className="smf-input" aria-label="도착지" value={formData.to} onChange={(e) => setField('to', e.target.value)} placeholder="도착" />
+                            </div>
+                        )}
+                        {showLocation && (
+                            <Row label="위치" id="schedule-location" value={formData.location} onChange={(v) => setField('location', v)} placeholder="장소 이름이나 주소" />
+                        )}
+
+                        {isSectionShown('link') && (
+                            <LinkField
+                                linkFill={linkFill}
+                                filledText={filledText}
+                                error={errors.url}
+                                onPaste={handleLinkPaste}
+                                onFetch={() => linkFill.fetchInto(applyPreview)}
+                                onRemove={closer('link')}
+                            />
+                        )}
+                        {isSectionShown('hours') && (
+                            <HoursField
+                                hours={formData.hours}
+                                weekday={weekday}
+                                onChange={(hours) => setField('hours', hours)}
+                                onRemove={closer('hours')}
+                            />
+                        )}
+                        {isSectionShown('flight') && (
+                            <>
+                                <Row label="편명" id="schedule-flight-no" value={formData.flightNo} onChange={(v) => setField('flightNo', v)} onRemove={closer('flight')} placeholder="예: KE 001" autoCapitalize="characters" />
+                                <Row label="좌석" id="schedule-seat" value={formData.seat} onChange={(v) => setField('seat', v)} placeholder="터미널 · 좌석" />
+                            </>
+                        )}
+                        {isSectionShown('booking') && (
+                            <>
+                                <Row label="예약번호" id="schedule-booking-code" value={formData.bookingCode} onChange={(v) => setField('bookingCode', v)} onRemove={closer('booking')} placeholder="예약번호" autoComplete="off" />
+                                <Row label="예약한 곳" id="schedule-booking-site" value={formData.bookingSite} onChange={(v) => setField('bookingSite', v)} placeholder="사이트나 앱 이름" />
+                            </>
+                        )}
+                        {isSectionShown('cost') && (
+                            <>
+                                <Row label="비용" id="schedule-cost" value={formData.cost} onChange={(v) => setField('cost', formatInputNumber(v))} onRemove={closer('cost')} placeholder="0" inputMode="numeric">
+                                    <span className="smf-prefix">₩</span>
+                                </Row>
+                                {errors.cost && <div className="smf-note bad" role="alert">{errors.cost}</div>}
+                            </>
+                        )}
+                        {isSectionShown('memo') && (
+                            <div className="smf-row smf-row-top">
+                                <label className="smf-label" htmlFor="schedule-description">메모</label>
+                                <AutoGrowTextarea
+                                    id="schedule-description"
+                                    className="smf-input smf-textarea"
+                                    value={formData.description}
+                                    onChange={(e) => setField('description', e.target.value)}
+                                    placeholder="기억할 내용"
+                                    rows="2"
+                                />
+                                {closer('memo') && <button type="button" className="smf-remove" onClick={closer('memo')} aria-label="메모 빼기">×</button>}
+                            </div>
+                        )}
+
+                        {closedSections.length > 0 && (
+                            <div className="smf-options">
+                                <span className="smf-options-title" id="schedule-options-label">옵션 추가</span>
+                                <div className="smf-options-list" role="group" aria-labelledby="schedule-options-label">
+                                    {closedSections.map(({ key, label }) => (
+                                        <button key={key} type="button" className="smf-option" onClick={() => setOpened(prev => ({ ...prev, [key]: true }))}>
+                                            {React.createElement(SECTION_ICONS[key], { 'aria-hidden': true })}
                                             {label}
                                         </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-
-                        {dayOptions.length > 1 && (
-                            <div className="schedule-modal-form-group">
-                                <label className="schedule-modal-form-label" htmlFor="schedule-day">
-                                    날짜
-                                </label>
-                                <select
-                                    id="schedule-day"
-                                    className="schedule-modal-select"
-                                    value={targetDay}
-                                    onChange={(e) => setTargetDay(Number(e.target.value))}
-                                >
-                                    {dayOptions.map((o) => (
-                                        <option key={o.day} value={o.day}>{o.label}</option>
                                     ))}
-                                </select>
-                                {schedule?.id && targetDay !== day && (
-                                    <span className="schedule-modal-hint">
-                                        저장하면 Day {day}에서 Day {targetDay}로 옮겨져요
-                                    </span>
-                                )}
+                                </div>
                             </div>
                         )}
-                        <div className="schedule-modal-form-row">
-                            <div className="schedule-modal-form-group">
-                                <label className="schedule-modal-form-label" htmlFor="schedule-time">
-                                    시작 시간
-                                </label>
-                                <input
-                                    id="schedule-time"
-                                    type="time"
-                                    value={formData.time}
-                                    onChange={(e) => handleChange('time', e.target.value)}
-                                />
-                            </div>
-                            <div className="schedule-modal-form-group">
-                                <label className="schedule-modal-form-label" htmlFor="schedule-end-time">
-                                    종료 시간
-                                </label>
-                                <input
-                                    id="schedule-end-time"
-                                    type="time"
-                                    value={formData.endTime}
-                                    onChange={(e) => handleChange('endTime', e.target.value)}
-                                    className={errors.endTime ? 'schedule-modal-error' : ''}
-                                />
-                                {errors.endTime && <span className="schedule-modal-error-text">{errors.endTime}</span>}
-                            </div>
-                        </div>
-
-                        <div className="schedule-modal-form-group">
-                            <label className="schedule-modal-form-label" htmlFor="schedule-location">
-                                위치
-                            </label>
-                            <input
-                                id="schedule-location"
-                                type="text"
-                                value={formData.location}
-                                onChange={(e) => handleChange('location', e.target.value)}
-                                placeholder="예: 서귀포시 성산읍"
-                            />
-                        </div>
-
-                        {/* 새 일정에서 위쪽 자동 채우기 카드를 펼치면 그 링크 칸이 같은 값이라 여기선 숨김 */}
-                        {(!isNew || linkCollapsed || errors.url) && (
-                            <div className="schedule-modal-form-group">
-                                <label className="schedule-modal-form-label" htmlFor="schedule-url">
-                                    링크
-                                </label>
-                                <input
-                                    id="schedule-url"
-                                    type="text"
-                                    inputMode="url"
-                                    value={formData.url}
-                                    onChange={(e) => linkFill.changeUrl(e.target.value)}
-                                    onPaste={handleLinkPaste}
-                                    placeholder="링크나 공유 문구를 붙여넣으세요"
-                                    className={errors.url ? 'schedule-modal-error' : ''}
-                                />
-                                {errors.url && <span className="schedule-modal-error-text">{errors.url}</span>}
-                            </div>
-                        )}
-
-                        <div className="schedule-modal-form-group">
-                            <label className="schedule-modal-form-label" htmlFor="schedule-description">
-                                설명
-                            </label>
-                            <AutoGrowTextarea
-                                id="schedule-description"
-                                value={formData.description}
-                                onChange={(e) => handleChange('description', e.target.value)}
-                                placeholder="메모하고 싶은 내용을 적어요"
-                                rows="3"
-                            />
-                        </div>
-
-                        <div className="schedule-modal-form-group">
-                            <label className="schedule-modal-form-label" htmlFor="schedule-cost">
-                                비용 (원)
-                            </label>
-                            <input
-                                id="schedule-cost"
-                                type="text"
-                                inputMode="numeric"
-                                value={formData.cost}
-                                onChange={(e) => handleChange('cost', e.target.value)}
-                                placeholder="0"
-                                className={errors.cost ? 'schedule-modal-error' : ''}
-                            />
-                            {errors.cost && <span className="schedule-modal-error-text">{errors.cost}</span>}
-                        </div>
                     </div>
 
                     {showDeleteConfirm ? (
-                        <div className="schedule-modal-delete-confirm">
-                            <span className="schedule-modal-delete-confirm-text">이 일정을 삭제할까요?</span>
-                            <div className="schedule-modal-delete-confirm-btns">
-                                <button
-                                    type="button"
-                                    className="schedule-modal-btn schedule-modal-btn-secondary"
-                                    onClick={() => setShowDeleteConfirm(false)}
-                                >
-                                    취소
-                                </button>
-                                <button
-                                    type="button"
-                                    className="schedule-modal-btn schedule-modal-btn-danger"
-                                    onClick={handleDelete}
-                                >
-                                    삭제
-                                </button>
-                            </div>
+                        <div className="schedule-modal-footer">
+                            <span className="schedule-modal-delete-text">이 일정을 삭제할까요?</span>
+                            <button type="button" className="schedule-modal-btn schedule-modal-btn-secondary" onClick={() => setShowDeleteConfirm(false)}>취소</button>
+                            <button type="button" className="schedule-modal-btn schedule-modal-btn-danger" onClick={handleDelete}>삭제</button>
                         </div>
                     ) : (
                         <div className="schedule-modal-footer">
                             {schedule?.id && onDelete && (
-                                <button
-                                    type="button"
-                                    className="schedule-modal-btn-delete-text"
-                                    onClick={() => setShowDeleteConfirm(true)}
-                                    disabled={loading}
-                                >
-                                    삭제
-                                </button>
+                                <button type="button" className="schedule-modal-btn schedule-modal-btn-delete" onClick={() => setShowDeleteConfirm(true)} disabled={loading}>삭제</button>
                             )}
-                            <div className="schedule-modal-footer-actions">
-                                <button
-                                    type="button"
-                                    onClick={onClose}
-                                    className="schedule-modal-btn schedule-modal-btn-secondary"
-                                    disabled={loading}
-                                >
-                                    취소
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="schedule-modal-btn schedule-modal-btn-primary"
-                                    disabled={loading}
-                                >
-                                    {loading ? (
-                                        <>
-                                            <span className="schedule-modal-loading-indicator" />
-                                            저장 중...
-                                        </>
-                                    ) : '저장'}
-                                </button>
-                            </div>
+                            <button type="button" className="schedule-modal-btn schedule-modal-btn-secondary" onClick={onClose} disabled={loading}>취소</button>
+                            <button type="submit" className="schedule-modal-btn schedule-modal-btn-primary" disabled={loading}>
+                                {loading ? '저장 중...' : '저장'}
+                            </button>
                         </div>
                     )}
                 </form>

@@ -4,12 +4,13 @@
 import React, { useState } from 'react';
 import { MdDateRange, MdCheck, MdExpandMore } from 'react-icons/md';
 import ScheduleItem from './ScheduleItem';
+import { getScheduleCategory } from './scheduleCategories';
 import TravelTabSkeleton from '../TravelTabSkeleton';
 import TravelTimeInput from './TravelTimeInput';
 import './ScheduleTimeline.css';
 
 // 시간 없는 일정이 둘 이상이면 그 일정들에 위·아래 순서 버튼(시간 있는 일정은 시간순이라 버튼 없음)
-const TimelineList = ({ items, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed }) => {
+const TimelineList = ({ items, weekday, endInfoOf, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed }) => {
     const untimed = items.filter(s => !s.time);
     return (
     <div className="tl-list">
@@ -20,6 +21,8 @@ const TimelineList = ({ items, travelTimes, onEdit, onToggleComplete, onSaveTrav
             <React.Fragment key={schedule.id}>
                 <ScheduleItem
                     schedule={schedule}
+                    weekday={weekday}
+                    {...endInfoOf?.(schedule)}
                     onEdit={onEdit}
                     onToggleComplete={onToggleComplete}
                     isFirst={index === 0}
@@ -44,9 +47,33 @@ const TimelineList = ({ items, travelTimes, onEdit, onToggleComplete, onSaveTrav
     );
 };
 
+// 다른 날 시작해 오늘까지 이어지는 일정(숙박 중·체크아웃·도착) — 점선 동그라미, 누르면 시작한 날의 일정이 열림
+const SpanList = ({ entries, onOpen }) => (
+    <div className="tl-spans">
+        {entries.map(({ schedule, startDay, label, time }) => {
+            const category = getScheduleCategory(schedule.category);
+            return (
+                <button key={schedule.id} type="button" className="tl-span" onClick={() => onOpen(schedule, startDay)}>
+                    <span className="tl-span-dot" aria-hidden="true" />
+                    <span className="tl-span-label">{[time, label].filter(Boolean).join(' ')}</span>
+                    <span className="tl-span-title">
+                        {category && React.createElement(category.Icon, { 'aria-hidden': true, style: { color: category.color } })}
+                        {schedule.title}
+                    </span>
+                    <span className="tl-span-day">Day {startDay}</span>
+                </button>
+            );
+        })}
+    </div>
+);
+
 const ScheduleTimeline = ({
     activeDay,
     schedules,
+    spanEntries = [],
+    weekday,
+    endInfoOf,
+    onOpenSpan,
     travelTimes,
     loading,
     onEdit,
@@ -60,7 +87,7 @@ const ScheduleTimeline = ({
     const remaining = schedules.filter(s => !s.completed);
     const done = schedules.filter(s => s.completed);
 
-    const listProps = { travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed };
+    const listProps = { weekday, endInfoOf, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed };
 
     return (
         <div className="tl-card">
@@ -72,6 +99,8 @@ const ScheduleTimeline = ({
                     </span>
                 )}
             </div>
+
+            {!loading && spanEntries.length > 0 && <SpanList entries={spanEntries} onOpen={onOpenSpan} />}
 
             {loading ? (
                 <TravelTabSkeleton rows={3} />

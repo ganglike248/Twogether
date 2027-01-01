@@ -183,6 +183,9 @@ const flipRecap = async (p, lastText) => {
   if (process.env.SMOKE_SHOT) for (const d of files) await d.saveAs(`${process.env.SMOKE_SHOT}/all/${d.suggestedFilename()}`);
 };
 
+// SMOKE_SHOT 폴더를 주면 그 단계 화면을 저장(눈으로 확인용)
+const shot = async (p, name) => { if (process.env.SMOKE_SHOT) await p.screenshot({ path: path.join(process.env.SMOKE_SHOT, `${name}.png`) }); };
+
 const CHECKS = [
   { name: '홈', path: '/', expect: '우리 이야기', act: async (p) => { await p.getByRole('button', { name: '우리 이야기' }).click(); await p.getByText('봉인 편지함').first().waitFor({ timeout: 8000 }); } },
   { name: '홈 · 여행 기록 카드', path: '/', expect: '어땠어요?' },
@@ -413,13 +416,36 @@ const CHECKS = [
   } },
   { name: '일정 링크 칸 저장 → 링크 열기 버튼(예전 설명 속 링크 포함)', path: '/travel/t2', expect: '제주 여행', settleMs: 1200, act: async (p) => {
     const old = p.locator('.tl-item', { hasText: '예전 링크 일정' });
-    await old.locator('.tl-link').waitFor({ timeout: 5000 });
+    await old.locator('.tl-chip', { hasText: '열기' }).waitFor({ timeout: 5000 });
     if ((await old.locator('.tl-desc').innerText()).includes('http')) throw new Error('설명에 링크가 그대로 보여요');
     await old.locator('.tl-title').click();
     await p.locator('#schedule-url').fill('example.com/new');
     await p.locator('.schedule-modal-btn-primary').click();
     await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 8000 });
-    await p.locator('.tl-link[title="https://example.com/new"]').waitFor({ timeout: 5000 });
+    await p.locator('.tl-chip[title="https://example.com/new"]').waitFor({ timeout: 5000 });
+  } },
+  { name: '숙소 일정(체크아웃 날짜·요일별 영업시간·예약번호) → 카드와 마지막 날 체크아웃', path: '/travel/t2', expect: '제주 여행', settleMs: 1200, act: async (p) => {
+    await p.locator('.tl-item', { hasText: '예전 링크 일정' }).locator('.tl-title').click();
+    await p.locator('#schedule-title').fill('제주 호텔');
+    await p.locator('.smf-category', { hasText: '숙소' }).click();
+    await p.locator('#schedule-end-day').selectOption('3');
+    await p.locator('#schedule-end-time').fill('11:00');
+    await p.locator('#schedule-booking-code').fill('HT-204815');
+    await p.locator('.smf-option', { hasText: '영업시간' }).click();
+    await p.locator('#schedule-hours').fill('09:00–18:00');
+    await p.getByRole('button', { name: '요일마다 달라요' }).click();
+    for (const b of await p.locator('.smf-off-btn').all()) await b.click();
+    await shot(p, 'schedule-modal');
+    await p.locator('.schedule-modal-btn-primary').click();
+    await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 8000 });
+    const card = p.locator('.tl-item', { hasText: '제주 호텔' });
+    for (const text of ['2박', '11:00', 'HT-204815', '요일은 쉬어요']) await card.getByText(text).first().waitFor({ timeout: 5000 });
+    await shot(p, 'schedule-card');
+    await p.getByText('Day 3').first().click();
+    await p.locator('.tl-span', { hasText: '11:00 체크아웃' }).waitFor({ timeout: 5000 });
+    await shot(p, 'schedule-span');
+    await p.locator('.tl-span').click();
+    if (await p.locator('#schedule-title').inputValue() !== '제주 호텔') throw new Error('이어지는 일정을 눌렀는데 그 일정이 열리지 않아요');
   } },
   { name: '이동 시간 + 이동 수단(도보) 저장', path: '/travel/t1', expect: '강릉 바다 여행', settleMs: 1200, act: async (p) => {
     await p.locator('.tl-travel-text.add').first().click();

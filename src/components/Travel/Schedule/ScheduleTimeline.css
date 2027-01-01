@@ -97,3 +97,29 @@
 }
 
 .tl-done-section .tl-list { padding-top: 4px; }
+
+/* 이어지는 일정(숙박 중·체크아웃·도착) */
+.tl-spans { padding: 6px 16px 4px; border-bottom: 1px solid var(--color-row-line); }
+
+.tl-span {
+    width: 100%;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--color-gray-800);
+    cursor: pointer;
+}
+
+.tl-span:focus-visible { outline: 2px solid var(--color-primary-dark); outline-offset: -2px; border-radius: 6px; }
+.tl-span-dot { flex: none; width: 20px; height: 20px; box-sizing: border-box; border: 2px dashed var(--color-gray-400); border-radius: 50%; }
+.tl-span-label { flex: none; font-weight: 700; color: var(--color-primary-deep); }
+.tl-span-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+.tl-span-title svg { flex: none; font-size: 16px; }
+.tl-span-day { flex: none; font-size: 13px; color: var(--color-text-label); }

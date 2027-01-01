@@ -1,10 +1,8 @@
-/* src/components/Travel/ScheduleModal.css */
+/* src/components/Travel/Schedule/ScheduleModal.css
+   일정 창 — 네모 입력칸 없이 '이름 – 값' 한 줄 + 얇은 선(사용자 확정 시안, 2027-01). smf-* = 입력 줄 */
 .schedule-modal-overlay {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0;
     background-color: rgba(0, 0, 0, 0.45);
     display: flex;
     align-items: flex-end;
@@ -13,15 +11,16 @@
 }
 
 .schedule-modal-container {
-    background-color: white;
-    border-radius: 1.25rem 1.25rem 0 0;
-    box-shadow: var(--shadow-lg);
     width: 100%;
     max-width: 420px;
-    max-height: 88vh;
-    overflow-y: auto;
+    max-height: 92dvh;
     display: flex;
     flex-direction: column;
+    background: white;
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: var(--shadow-lg);
+    overflow: hidden;
+    outline: none;
     animation: scheduleModalSlideUp 0.28s ease;
 }
 
@@ -31,283 +30,302 @@
 }
 
 .schedule-modal-header {
-    padding: 0.875rem 1rem;
-    border-bottom: 1px solid rgba(255, 182, 193, 0.2);
+    flex: none;
+    padding: 8px 8px 0 20px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: white;
 }
 
 .schedule-modal-title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: #333;
     margin: 0;
+    font-size: 1.3rem;
+    font-weight: 400;
+    color: var(--color-gray-800);
 }
 
 .schedule-modal-close {
-    background: none;
-    border: none;
-    font-size: 1.5rem;
-    cursor: pointer;
-    color: #666;
     width: 44px;
     height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    transition: all 0.2s ease;
+    border: none;
+    background: none;
+    color: var(--color-text-label);
+    font-size: 1.5rem;
+    cursor: pointer;
     touch-action: manipulation;
+}
+
+.schedule-modal-form {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 
 .schedule-modal-body {
-    padding: 1rem;
     flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 20px 16px;
 }
 
-.schedule-modal-form-group {
-    margin-bottom: 1rem;
+/* ===== 입력 줄 ===== */
+.smf-row {
+    display: flex;
+    align-items: center;
+    min-height: 50px;
+    border-bottom: 1px solid var(--color-row-line);
 }
 
-.schedule-modal-form-label {
-    display: block;
-    margin-bottom: 0.375rem;
-    font-weight: 600;
-    color: var(--text-main);
-    font-size: 0.8rem;
+.smf-row:focus-within { border-bottom-color: var(--color-primary-dark); }
+.smf-row-open { border-bottom-color: transparent; }
+.smf-row-top { align-items: flex-start; }
+.smf-row-top .smf-label { padding-top: 15px; }
+
+.smf-label,
+.smf-heading {
+    flex: none;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-primary-deep);
 }
 
-.schedule-modal-required {
-    color: var(--color-danger);
-}
+.smf-label { width: 70px; }
+.smf-heading { display: block; padding-top: 16px; }
 
-.schedule-modal-form-group input,
-.schedule-modal-form-group textarea {
+.smf-input,
+.smf-title {
+    flex: 1 1 0;
     width: 100%;
-    padding: 0.6rem 0.75rem;
-    border: 1.5px solid rgba(255, 182, 193, 0.35);
-    border-radius: 0.625rem;
-    font-size: 16px; /* iOS zoom 방지 */
-    transition: all 0.15s ease;
+    min-width: 0;
+    height: 48px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
     outline: none;
-    box-sizing: border-box;
-    background: white;
-}
-
-.schedule-modal-form-group input:focus,
-.schedule-modal-form-group textarea:focus {
-    border-color: var(--color-primary);
-    box-shadow: 0 0 0 3px rgba(255, 182, 193, 0.18);
-}
-
-.schedule-modal-form-group input.schedule-modal-error,
-.schedule-modal-form-group textarea.schedule-modal-error {
-    border-color: var(--color-danger);
-}
-
-.schedule-modal-form-group textarea {
-    resize: vertical;
-    min-height: 80px;
-}
-
-/* 시작/종료 시간 나란히 */
-.schedule-modal-form-row {
-    display: flex;
-    flex-direction: row;
-    gap: 0.75rem;
-}
-
-.schedule-modal-form-row .schedule-modal-form-group {
-    flex: 1;
-    margin-bottom: 1rem;
-}
-
-.schedule-modal-error-text {
-    display: block;
-    color: var(--color-danger);
-    font-size: 0.8rem;
-    margin-top: 0.25rem;
-}
-
-/* Footer */
-.schedule-modal-footer {
-    padding: 0.875rem 1rem calc(0.875rem + env(safe-area-inset-bottom)) 1rem;
-    border-top: 1px solid rgba(255, 182, 193, 0.2);
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.schedule-modal-footer-actions {
-    display: flex;
-    gap: 0.5rem;
-    margin-left: auto;
-}
-
-.schedule-modal-btn-delete-text {
     background: none;
+    appearance: none;
+    -webkit-appearance: none;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 1rem; /* iOS 확대 방지 */
+    color: var(--color-gray-800);
+}
+
+.smf-title {
+    height: 54px;
+    border-bottom: 2px solid var(--color-primary);
+    font-size: 1.25rem;
+}
+
+.smf-title:focus { border-bottom-color: var(--color-primary-dark); }
+.smf-title[aria-invalid="true"] { border-bottom-color: var(--color-danger); }
+
+.smf-input::placeholder,
+.smf-title::placeholder { color: var(--color-text-label); opacity: 0.85; }
+
+.smf-select { cursor: pointer; }
+
+.smf-time {
+    flex: 0 0 auto;
+    width: 112px;
+    text-align: left;
+}
+
+.smf-time::-webkit-calendar-picker-indicator { margin-left: 0; opacity: 0.45; }
+.smf-time::-webkit-date-and-time-value { text-align: left; }
+
+.smf-textarea {
+    height: auto;
+    min-height: 76px;
+    padding: 13px 0;
+    line-height: 1.5;
+    resize: none;
+}
+
+.smf-value { flex: 1; min-width: 0; font-size: 1rem; }
+.smf-off-text { color: var(--color-closed); }
+.smf-prefix { flex: none; margin-right: 8px; font-size: 1rem; color: var(--color-gray-800); }
+.smf-dash { flex: none; width: 24px; color: var(--color-text-label); }
+.smf-arrow { width: 32px; color: var(--color-primary-deep); }
+
+.smf-remove {
+    flex: none;
+    width: 36px;
+    height: 44px;
+    margin-right: -10px;
     border: none;
-    color: var(--color-danger);
-    font-size: 0.875rem;
-    font-weight: 500;
+    background: none;
+    color: var(--color-text-label);
+    font-size: 18px;
     cursor: pointer;
-    padding: 0.5rem 0;
-    touch-action: manipulation;
-    flex-shrink: 0;
 }
 
-.schedule-modal-btn-delete-text:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-/* Delete confirm bar */
-.schedule-modal-delete-confirm {
-    padding: 0.875rem 1rem;
-    border-top: 1px solid rgba(255, 107, 107, 0.2);
-    background: rgba(255, 107, 107, 0.04);
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-.schedule-modal-delete-confirm-text {
-    flex: 1;
-    font-size: 0.875rem;
-    color: var(--color-gray-700);
-    font-weight: 500;
-}
-
-.schedule-modal-delete-confirm-btns {
-    display: flex;
-    gap: 0.5rem;
-    flex-shrink: 0;
-}
-
-/* Buttons */
-.schedule-modal-btn {
-    padding: 0.6rem 1.1rem;
+.smf-text-btn {
+    flex: none;
+    height: 44px;
+    padding: 0 0 0 8px;
     border: none;
-    border-radius: 0.75rem;
-    font-weight: 600;
+    background: none;
+    color: var(--color-primary-ink);
+    font-family: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
     cursor: pointer;
-    transition: all 0.15s ease;
+}
+
+.smf-chip-btn {
+    position: relative;
+    flex: none;
+    height: 36px;
+    margin-left: 8px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: var(--color-primary-light);
+    color: var(--color-primary-ink);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.smf-note {
+    padding: 8px 0 9px 70px;
+    border-bottom: 1px solid var(--color-row-line);
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--color-text-label);
+}
+
+.smf-title + .smf-note { padding-left: 0; border-bottom: none; }
+.smf-note.bad { color: var(--color-closed); }
+
+/* ===== 종류 ===== */
+.smf-categories {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px 0;
+    padding: 6px 0 8px;
+}
+
+.smf-category {
+    height: 58px;
+    padding: 0;
+    border: none;
+    background: none;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.375rem;
-    font-size: 0.875rem;
-    min-height: 40px;
-    touch-action: manipulation;
-}
-
-.schedule-modal-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.schedule-modal-btn-secondary {
-    background: #fff0f3;
-    color: var(--text-sub);
-    border: 1px solid rgba(255, 182, 193, 0.35);
-}
-
-.schedule-modal-btn-primary {
-    background: var(--color-primary);
-    font-weight: 700; /* 연한 주 색 위 흰 글씨 가독성 */
-    color: white;
-}
-
-.schedule-modal-btn-danger {
-    background: var(--color-danger);
-    color: white;
-}
-
-.schedule-modal-loading-indicator {
-    width: 16px;
-    height: 16px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    border-top: 2px solid white;
-    border-radius: 50%;
-    animation: schedule-modal-spin 1s linear infinite;
-}
-
-@keyframes schedule-modal-spin {
-    0% { transform: rotate(0deg); }
-    100% { transform: rotate(360deg); }
-}
-
-.schedule-modal-form-group input[type="time"] {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    -webkit-min-logical-width: 100%;
-}
-
-/* 날짜(Day) 선택 — 입력칸과 같은 테두리/크기(iOS 확대 방지 16px) */
-.schedule-modal-select {
-    width: 100%;
-    padding: 0.6rem 0.75rem;
-    border: 1.5px solid rgba(255, 182, 193, 0.35);
-    border-radius: 0.625rem;
-    font-size: 16px;
-    background: white;
-    color: var(--color-gray-800);
-    outline: none;
-    box-sizing: border-box;
-    font-family: inherit;
-}
-
-.schedule-modal-select:focus {
-    border-color: var(--color-primary);
-}
-
-.schedule-modal-hint {
-    display: block;
-    margin-top: 0.35rem;
-    font-size: 0.78rem;
-    color: var(--color-danger);
-}
-
-/* 새 일정의 "링크로 자동 채우기" 카드(LinkFillCard, 스타일은 OptionFormSheet.css) — 아래 입력칸들과 간격 */
-.schedule-modal-body > .lfc,
-.schedule-modal-body > .lfc-done,
-.schedule-modal-body > .lfc-collapsed {
-    margin-bottom: 0.9rem;
-}
-
-.schedule-modal-body > .ofs-divider {
-    margin: 0 0 1rem;
-}
-
-/* 일정 종류 선택 칩 (v1.0.36) */
-.schedule-category-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.schedule-category-chip {
-    display: inline-flex;
-    align-items: center;
     gap: 4px;
-    min-height: 36px;
-    padding: 0 12px;
-    border: 1px solid var(--card-border);
-    border-radius: 999px;
-    background: white;
-    color: var(--color-gray-700);
     font-family: inherit;
-    font-size: 0.85rem;
+    font-size: 13px;
+    color: var(--color-text-label);
     cursor: pointer;
 }
 
-.schedule-category-chip svg {
-    font-size: 1rem;
+.smf-category svg { font-size: 24px; color: var(--cat); }
+.smf-category.dim svg { color: var(--color-gray-400); }
+.smf-category span { padding: 0 3px 2px; border-bottom: 2px solid transparent; }
+.smf-category.on { font-weight: 700; color: var(--color-gray-800); }
+.smf-category.on span { border-bottom-color: var(--cat); }
+
+/* ===== 요일별 영업시간 ===== */
+.smf-week {
+    padding: 6px 0 8px 70px;
+    border-bottom: 1px solid var(--color-row-line);
 }
 
-.schedule-category-chip.on {
-    font-weight: 700;
+.smf-week-row { display: flex; align-items: center; height: 42px; }
+.smf-week-row .smf-input { height: 42px; }
+.smf-week-name { flex: none; width: 34px; font-size: 15px; color: var(--color-text-label); }
+.smf-week-name.on { font-weight: 700; color: var(--color-primary-deep); }
+
+.smf-off-btn {
+    position: relative;
+    flex: none;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 8px;
+    background: var(--color-gray-100);
+    color: var(--color-text-label);
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
 }
+
+.smf-off-btn.on { background: var(--color-primary-light); color: var(--color-closed); font-weight: 700; }
+.smf-off-btn::after,
+.smf-chip-btn::after { content: ''; position: absolute; inset: -5px 0; }
+
+/* ===== 옵션 추가 ===== */
+.smf-options { padding-top: 20px; }
+.smf-options-title { font-size: 14px; color: var(--color-text-label); }
+.smf-options-list { display: flex; flex-wrap: wrap; gap: 0 22px; }
+
+.smf-option {
+    height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--color-gray-800);
+    cursor: pointer;
+}
+
+.smf-option svg { font-size: 18px; color: var(--color-primary-deep); }
+
+.smf-category:focus-visible,
+.smf-option:focus-visible,
+.smf-text-btn:focus-visible,
+.smf-chip-btn:focus-visible,
+.smf-off-btn:focus-visible,
+.smf-remove:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+/* ===== 아래 버튼 ===== */
+.schedule-modal-footer {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-row-line);
+}
+
+.schedule-modal-delete-text { flex: 1; font-size: 15px; color: var(--color-gray-800); }
+
+.schedule-modal-btn {
+    height: 48px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 8px;
+    background: none;
+    font-family: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.schedule-modal-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.schedule-modal-btn-secondary { color: var(--color-text-label); }
+.schedule-modal-btn-delete { padding: 0 8px 0 0; color: var(--color-closed); }
+
+.schedule-modal-btn-primary {
+    flex: 1;
+    background: var(--color-primary);
+    color: white;
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+}
+
+.schedule-modal-btn-danger { background: var(--color-danger); color: white; font-weight: 700; }

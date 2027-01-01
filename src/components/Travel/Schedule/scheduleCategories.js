@@ -3,7 +3,7 @@
 // 색은 종류 구분용 파스텔(주 색 변수와 별개, 사용자 선택), 배경은 옅은 불투명 틴트. 앱 배경이 분홍 계열이라 주황·분홍 계열은 피함.
 // 아이콘은 설정 화면과 같은 Material(react-icons/md), 배경은 설정 아이콘 칩처럼 같은 색을 옅게.
 import {
-  MdRestaurant, MdLocalCafe, MdPhotoCamera, MdConfirmationNumber, MdShoppingBag, MdHotel, MdPushPin,
+  MdRestaurant, MdLocalCafe, MdPhotoCamera, MdConfirmationNumber, MdShoppingBag, MdHotel, MdFlight, MdDirectionsTransit, MdPushPin,
 } from 'react-icons/md';
 
 // 배경은 같은 색을 흰색 위에 18%로 섞은 **불투명** 색 — 반투명이면 뒤의 타임라인 선이 비쳐 보였음
@@ -21,6 +21,8 @@ export const SCHEDULE_CATEGORIES = [
   { key: 'activity', label: '놀거리', Icon: MdConfirmationNumber, ...pastel('#4dabf7') },
   { key: 'shopping', label: '쇼핑', Icon: MdShoppingBag, ...pastel('#3bc9db') },
   { key: 'stay', label: '숙소', Icon: MdHotel, ...pastel('#9775fa') },
+  { key: 'flight', label: '항공', Icon: MdFlight, ...pastel('#5c7cfa') },
+  { key: 'transit', label: '교통', Icon: MdDirectionsTransit, ...pastel('#20a39e') },
   { key: 'etc', label: '기타', Icon: MdPushPin, ...pastel('#adb5bd') },
 ];
 

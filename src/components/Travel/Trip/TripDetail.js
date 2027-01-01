@@ -21,6 +21,7 @@ import { extractUrl } from '../../../utils/appLinkUtils';
 import { getFriendlyErrorMessage } from '../../../utils/errorMessages';
 import ScheduleModal from '../Schedule/ScheduleModal';
 import ScheduleTimeline from '../Schedule/ScheduleTimeline';
+import { getSpanEntries, isSpanCategory, weekdayIndex } from '../Schedule/scheduleFields';
 import DayTabs from '../Schedule/DayTabs';
 import TripDetailHeader from './TripDetailHeader';
 import TripRecordCard from '../Review/TripRecordCard';
@@ -135,6 +136,16 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             return format(addDays(startDate, day - 1), 'MM.dd (EEE)', { locale: ko });
         } catch { return `${day}일차`; }
     };
+
+    // 그 Day의 요일(월=0) — 영업시간을 가는 날 것만 보여줄 때
+    const weekdayOf = (day) => {
+        const startDate = convertToDate(trip.startDate);
+        return startDate ? weekdayIndex(addDays(startDate, day - 1)) : 0;
+    };
+    // 체크아웃·도착이 다른 날이면 카드에 그 날짜를 적음
+    const endInfoOf = (schedule) => (isSpanCategory(schedule.category) && schedule.endDay > activeDay
+        ? { endLabel: getDayDate(schedule.endDay), nights: schedule.endDay - activeDay }
+        : {});
 
     // 모달의 "날짜" 선택지 — "Day 2 · 11.09 (토)"
     const dayOptions = Array.from({ length: tripDays }, (_, i) => ({ day: i + 1, label: `Day ${i + 1} · ${getDayDate(i + 1)}` }));
@@ -357,6 +368,10 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                         key={activeDay}
                         activeDay={activeDay}
                         schedules={currentDaySchedules}
+                        spanEntries={getSpanEntries(daySchedules, activeDay)}
+                        weekday={weekdayOf(activeDay)}
+                        endInfoOf={endInfoOf}
+                        onOpenSpan={(s, startDay) => { setActiveDay(startDay); setSelectedSchedule(s); openScheduleModal(); }}
                         travelTimes={travelTimes[activeDay]}
                         loading={loading}
                         onEdit={s => { setSelectedSchedule(s); openScheduleModal(); }}
@@ -426,6 +441,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                     onDelete={handleDeleteSchedule}
                     day={activeDay}
                     dayOptions={dayOptions}
+                    weekdayOf={weekdayOf}
                 />
             )}
 

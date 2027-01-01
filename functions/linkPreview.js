@@ -268,6 +268,36 @@ const formatBusinessHours = (newBusinessHours) => {
   return lines;
 };
 
+// 화면의 영업시간 칸용 구조({ mode, daily, week }) + 칸에 안 들어가는 브레이크타임·라스트오더 문구.
+// 첫 묶음만 씀(여러 묶음은 층·매장별이라 하나로 합칠 수 없음). 읽을 수 없으면 hours는 null
+const buildHours = (newBusinessHours) => {
+  const week = WEEKDAYS.map(() => null);
+  let daily = null;
+  const notes = new Set();
+  ((newBusinessHours || [])[0]?.businessHours || []).forEach((d) => {
+    const day = (d.day || '').replace(/\(.*?\)/g, '').trim();
+    const open = d.businessHours?.start && d.businessHours?.end;
+    const entry = open
+      ? { text: `${d.businessHours.start}–${d.businessHours.end}`, off: false }
+      : { text: '', off: !d.description || /휴무|휴일|쉬/.test(d.description) };
+    if (day === '매일') daily = entry;
+    else if (WEEKDAYS.includes(day)) week[WEEKDAYS.indexOf(day)] = entry;
+    if (!open) return;
+    const breaks = (d.breakHours || []).filter(b => b?.start && b?.end).map(b => `${b.start}–${b.end}`);
+    if (breaks.length) notes.add(`브레이크타임 ${breaks.join(', ')}`);
+    const lastOrder = (d.lastOrderTimes || []).find(l => l?.time)?.time;
+    if (lastOrder) notes.add(`라스트오더 ${lastOrder}`);
+  });
+  let hours = null;
+  if (daily?.text) hours = { mode: 'daily', daily: daily.text, week: [] };
+  else if (week.some(Boolean)) {
+    const filled = week.map((d) => d || { text: '', off: false });
+    const same = filled.every((d) => d.text && d.text === filled[0].text);
+    hours = same ? { mode: 'daily', daily: filled[0].text, week: [] } : { mode: 'weekly', daily: '', week: filled };
+  }
+  return { hours, notes: [...notes] };
+};
+
 const buildNaverDetails = (state, placeId) => {
   const base = state[`PlaceDetailBase:${placeId}`];
   if (!base) return null;
@@ -281,6 +311,8 @@ const buildNaverDetails = (state, placeId) => {
 
   const hours = formatBusinessHours(detail.newBusinessHours);
   if (hours.length) parts.push(`영업시간\n${hours.join('\n')}`);
+
+  const structured = buildHours(detail.newBusinessHours);
 
   const phone = base.phone || base.virtualPhone;
   if (phone) parts.push(`전화 ${phone}`);
@@ -301,6 +333,8 @@ const buildNaverDetails = (state, placeId) => {
     title: (base.name || '').trim(),
     address: (base.roadAddress || base.address || '').trim(),
     description: parts.join('\n'),
+    hours: structured.hours,
+    memo: [...structured.notes, phone ? `전화 ${phone}` : ''].filter(Boolean).join('\n'),
   };
 };
 
@@ -334,6 +368,9 @@ const fetchLinkPreview = async (input) => {
         result.title = naver.title || result.title;
         result.address = naver.address;
         result.description = naver.description || result.description;
+        // 일정 창용(v1.2.21~) — 후보 추가와 예전 앱은 description만 씀
+        result.hours = naver.hours;
+        result.memo = naver.memo;
       }
     } catch (e) {
       console.warn('[fetchLinkPreview] 네이버 장소 데이터 파싱 실패, OG로 폴백:', e.message);
@@ -343,4 +380,4 @@ const fetchLinkPreview = async (input) => {
   return result;
 };
 
-module.exports = { fetchLinkPreview, BlockedTargetError, isBlockedIp, assertSafeUrl, formatBusinessHours };
+module.exports = { fetchLinkPreview, BlockedTargetError, isBlockedIp, assertSafeUrl, formatBusinessHours, buildHours };

@@ -226,7 +226,9 @@ export const buildRecordHtml = ({ members = [], memberNames = {}, viewerUid, cou
       const items = [...d.schedules].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))).map((s) => ({ ...s, ...splitScheduleLink(s) })).map((s) => `
         <li class="row"><div class="when">${esc(s.time || '')}${s.endTime ? `–${esc(s.endTime)}` : ''}</div><div class="what">
           <span class="title">${esc(s.title)}</span>${s.completed ? ' <span class="check">✓</span>' : ''}
+          ${[s.from, s.to].filter(Boolean).length ? `<div class="desc">${esc([[s.from, s.to].filter(Boolean).join(' → '), s.flightNo, s.seat].filter(Boolean).join(' · '))}</div>` : ''}
           ${[s.location, won(s.cost)].filter(Boolean).length ? `<div class="desc">${esc([s.location, won(s.cost)].filter(Boolean).join(' · '))}</div>` : ''}
+          ${s.bookingCode ? `<div class="desc">예약번호 ${esc(s.bookingCode)}${s.bookingSite ? ` (${esc(s.bookingSite)})` : ''}</div>` : ''}
           ${s.description ? `<div class="desc">${multiline(s.description)}</div>` : ''}
           ${safeUrl(s.url) ? `<div class="desc">${linkTo(s.url, '링크 열기')}</div>` : ''}
         </div></li>`).join('');
