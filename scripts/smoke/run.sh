@@ -3,4 +3,4 @@
 # 사용: npm run smoke   (Java 필요 · 처음 한 번 `npx playwright install chromium`)
 set -e
 cd "$(dirname "$0")/../.."
-npx firebase-tools emulators:exec --config firebase.smoke.json --project demo-twogether --only auth,firestore "node scripts/smoke/smoke.mjs"
+npx firebase-tools emulators:exec --config firebase.smoke.json --project demo-twogether --only auth,firestore,storage "node scripts/smoke/smoke.mjs"

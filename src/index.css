@@ -21,6 +21,7 @@
   --color-text-label: #6b585f; /* 보조 설명·자리표시 */
   --color-paid: #1f6b4a; /* 결제 완료 표시 */
   --color-paid-light: #dff3ea;
+  --color-viewer: #2a2024; /* 사진 크게 보기 바탕 */
   --color-closed: #b3402f; /* 쉬는 날 안내 */
   --color-primary-medium: #FF9BAC; /* primary와 dark 사이 — hover·테두리·진행 링 등 보조 강조(v1.0.38, 예전 하드코딩 #ff9bac 통합) */
   --color-danger: #FF6B6B;
@@ -252,6 +253,8 @@ body {
 #root .bk-sheet-t,
 #root .bk-check-t,
 #root .schedule-modal-title,
+#root .tph-title,
+#root .tph-day,
 #root .trip-modal-title,
 #root .sm-modal-title,
 #root .dvs-title,

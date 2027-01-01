@@ -5,6 +5,7 @@ import { useAuthContext } from '../../../contexts/AuthContext';
 import { useTravelChecklist } from '../../../hooks/useTravelChecklist';
 import {
   addChecklistItem,
+  addChecklistItems,
   updateChecklistItem,
   deleteChecklistItem,
   toggleChecklistItem,
@@ -14,8 +15,11 @@ import ChecklistItem, { CompletedChecklistRow } from './ChecklistItem';
 import ProgressRing from './ProgressRing';
 import { getMembers } from '../Decisions/optionScoreUtils';
 import ChecklistModal from './ChecklistModal';
+import PackingSheet from './PackingSheet';
+import { getPackingList } from './packingList';
+import { isForeign } from '../../../utils/currency';
 import ConfirmModal from '../../common/ConfirmModal';
-import { MdChecklist } from 'react-icons/md';
+import { MdChecklist, MdChevronRight, MdLuggage } from 'react-icons/md';
 import { toast } from 'react-toastify';
 import TravelTabSkeleton from '../TravelTabSkeleton';
 import { useQueryModal } from '../../../hooks/useQueryModal';
@@ -50,6 +54,17 @@ const TravelChecklistTab = forwardRef(({ trip }, ref) => {
     } catch (error) {
       console.error('Error saving item:', error);
       toast.error('항목 저장 중 오류가 발생했어요.');
+    }
+  };
+
+  const handleAddPacking = async (chosen) => {
+    try {
+      await addChecklistItems(trip.id, chosen, trip.coupleId);
+      toast.success(`준비물 ${chosen.length}개를 넣었어요.`);
+      qm.close();
+    } catch (error) {
+      console.error('Error adding packing items:', error);
+      toast.error('준비물을 넣지 못했어요. 연결을 확인하고 다시 시도해 주세요.');
     }
   };
 
@@ -91,9 +106,19 @@ const TravelChecklistTab = forwardRef(({ trip }, ref) => {
 
   const items = checklist?.items || [];
   const progress = calculateProgress(items);
+  // 현지 통화가 외화인 여행에서만, 아직 안 넣은 준비물이 있을 때
+  const packing = isForeign(trip.currency) ? getPackingList(trip.currency, items) : [];
+  const packingLeft = packing.filter(i => !i.exists).length;
 
   return (
     <div className="travel-checklist-tab">
+      {packingLeft > 0 && (
+        <button type="button" className="tct-pack-open" onClick={() => qm.open('packing')}>
+          <MdLuggage aria-hidden="true" />
+          <span>해외 준비물 한 번에 넣기</span>
+          <MdChevronRight aria-hidden="true" />
+        </button>
+      )}
       {items.length === 0 ? (
         <div className="tct-empty">
           <div className="tct-empty-icon"><MdChecklist /></div>
@@ -114,6 +139,7 @@ const TravelChecklistTab = forwardRef(({ trip }, ref) => {
       )}
 
       {/* 모달 */}
+      {qm.modal === 'packing' && packingLeft > 0 && <PackingSheet items={packing} onAdd={handleAddPacking} onClose={qm.close} />}
       {showModal && (
         <ChecklistModal
           isOpen={showModal}

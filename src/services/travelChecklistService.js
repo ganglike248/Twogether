@@ -76,6 +76,31 @@ export const addChecklistItem = async (tripId, itemData, coupleId = null) => {
 };
 
 /**
+ * 여러 항목 한 번에 추가(해외 준비물) — 그 사이 상대가 같은 이름을 넣었으면 그 항목은 건너뜀
+ */
+export const addChecklistItems = async (tripId, newItems, coupleId = null) => {
+  await mutateItems(tripId, (items) => {
+    const have = new Set(items.map(item => item.title));
+    const now = Date.now();
+    return [
+      ...items,
+      ...newItems.filter(item => !have.has(item.title)).map((item, i) => ({
+        id: `item_${now}_${i}`,
+        title: item.title,
+        description: item.description || '',
+        completed: false,
+        completedBy: null,
+        completedAt: null,
+        dueDate: null,
+        priority: item.priority || 'medium',
+        order: items.length + 1 + i,
+        createdAt: now + i,
+      })),
+    ];
+  }, { coupleId });
+};
+
+/**
  * 체크리스트 항목 토글 (완료/미완료)
  */
 export const toggleChecklistItem = async (tripId, itemId, userId) => {

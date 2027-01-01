@@ -71,6 +71,15 @@ const signUp = async (email) => {
   return j.localId;
 };
 
+// 사진 올리기용 권한(coupleIds) — 운영에선 onCoupleCreate 함수가 넣어 줌
+const setClaims = async (uid, claims) => {
+  const res = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, {
+    method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ localId: uid, customAttributes: JSON.stringify(claims) }),
+  });
+  if (!res.ok) throw new Error(`권한 설정 실패: ${await res.text()}`);
+};
+
 const seed = async () => {
   const a = await signUp(EMAIL);
   const b = await signUp('smoke-b@test.dev');
@@ -102,9 +111,11 @@ const seed = async () => {
   // 예산 점검용 — 현지 통화가 엔인 여행(예정 1건) + 서버가 받아 둔 환율
   await put('trips/t4', { ...tripBase, title: '도쿄 여행', destination: '도쿄', currency: 'JPY', budget: 1500000, categoryLimits: { shopping: 30000 }, startDate: ymd(addDays(60)), endDate: ymd(addDays(63)), status: 'planning', regions: [] });
   await put('tripSchedules/t4_1', { tripId: 't4', day: 1, updatedAt: now, schedules: [
+    { id: 's6', title: '도쿄 타워', time: '18:00', location: '도쿄 타워', category: 'sight', completed: false },
     { id: 's5', title: '츠키지 초밥', time: '12:30', location: '츠키지 시장', category: 'food', cost: 3800, currency: 'JPY', completed: false },
   ] });
   await put('exchangeRates/latest', { rates: { JPY: 9.5 }, date: '2027-01-02', fetchedAtMs: now.getTime() });
+  await setClaims(a, { coupleIds: [c] });
   // 링크 칸 점검용 — 링크를 설명 끝 줄에 저장하던 예전 일정
   await put('tripSchedules/t2_1', { tripId: 't2', day: 1, updatedAt: now, schedules: [
     { id: 's4', title: '예전 링크 일정', time: '10:00', location: '', description: '창가 자리\nhttps://example.com/old', completed: false },
@@ -510,6 +521,79 @@ const CHECKS = [
     await p.locator('.tl-item', { hasText: '츠키지 초밥' }).locator('.tl-title').click();
     await p.locator('#schedule-cost').waitFor({ timeout: 5000 });
     await shot(p, 'budget-schedule');
+  } },
+  { name: '내역서 사진: 올리기 → 예약만 보기 → 크게 보기 → 오프라인에서도 보임', path: '/travel/t4', expect: '도쿄 여행', settleMs: 1200, act: async (p) => {
+    const image = { name: 'ticket.png', mimeType: 'image/png', buffer: await p.screenshot() };
+    await p.locator('.bkg-entry button', { hasText: '예약만 보기' }).click();
+    await p.getByText('예약한 일정이 없어요').waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: '예약 추가' }).click();
+    await p.locator('#schedule-title').fill('도쿄 가는 비행기');
+    await p.locator('.smf-category', { hasText: '항공' }).click();
+    await p.locator('#schedule-time').fill('09:10');
+    await p.locator('#schedule-from').fill('인천');
+    await p.locator('#schedule-booking-code').fill('K7QX2M');
+    await p.locator('input[aria-label="내역서 고르기"]').setInputFiles([image, { ...image, name: 'receipt.png' }]);
+    await p.locator('.tph-thumb').nth(1).waitFor({ timeout: 5000 });
+    await shot(p, 'photo-modal');
+    await p.locator('.schedule-modal-container .schedule-modal-btn-primary').click();
+    await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 20000 });
+    await p.locator('.bkg-next', { hasText: 'K7QX2M' }).waitFor({ timeout: 8000 });
+    await p.getByText('내역서 2장이 이 기기에 저장돼').waitFor({ timeout: 10000 });
+    await shot(p, 'booking-list');
+    await p.locator('.bkg-item-main', { hasText: '도쿄 가는 비행기' }).click();
+    await p.locator('.bkg-big', { hasText: 'K7QX2M' }).waitFor({ timeout: 5000 });
+    await shot(p, 'booking-detail');
+    await p.context().setOffline(true);
+    try {
+      await p.locator('.bkg-doc').first().click();
+      await p.locator('.tph-viewer-img[src^="blob:"]').first().waitFor({ timeout: 6000 });
+      await p.getByRole('button', { name: '다음 사진' }).click();
+      await p.locator('.tph-viewer-top', { hasText: '2 / 2' }).waitFor({ timeout: 4000 });
+      await shot(p, 'photo-viewer');
+    } finally {
+      await p.context().setOffline(false);
+    }
+    await p.locator('.tph-viewer').getByRole('button', { name: '닫기' }).click();
+    await p.locator('.bkg-big').waitFor({ timeout: 4000 }); // 예약 창으로 돌아옴
+  } },
+  { name: '사진 모아보기: 일정 없이 추가 → 골라서 저장 → 삭제', path: '/travel/t4?tab=photos', expect: '사진 모아보기', settleMs: 1200, act: async (p) => {
+    const image = { name: 'night.png', mimeType: 'image/png', buffer: await p.screenshot() };
+    await p.locator('.tph-cell').nth(1).waitFor({ timeout: 8000 });
+    await p.getByRole('button', { name: '사진 추가' }).click();
+    await p.locator('input[aria-label="고른 사진 고르기"]').setInputFiles([image]);
+    await p.locator('#photo-day').selectOption('2');
+    await p.locator('#photo-memo').fill('스모크 야경');
+    await shot(p, 'photo-add');
+    await p.getByRole('button', { name: '1장 추가' }).click();
+    await p.locator('.tph-cell').nth(2).waitFor({ timeout: 15000 });
+    await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 5000 });
+    await p.locator('.tph-select').click();
+    await p.locator('.tph-cell').nth(0).click();
+    await p.locator('.tph-cell').nth(2).click();
+    await shot(p, 'photo-gallery');
+    const download = p.waitForEvent('download', { timeout: 15000 });
+    await p.getByRole('button', { name: '휴대폰에 저장' }).click();
+    if (!/^도쿄 여행_1\./.test((await download).suggestedFilename())) throw new Error('저장한 사진 이름이 달라요');
+    await p.locator('.tph-mark').first().waitFor({ state: 'detached', timeout: 5000 }); // 저장이 끝나면 고르기가 풀림
+    await p.locator('.bg-views button', { hasText: '장소 사진' }).click();
+    await p.locator('.tph-cell').first().click();
+    await p.locator('.tph-viewer', { hasText: '스모크 야경' }).waitFor({ timeout: 5000 });
+    await p.getByRole('button', { name: '사진 삭제' }).click();
+    await p.locator('.confirm-modal-card .btn-danger').click();
+    await p.getByText('사진이 없어요').waitFor({ timeout: 8000 });
+  } },
+  { name: '외화 여행: 구글 길찾기 주소 + 해외 준비물 한 번에 넣기', path: '/travel/t4', expect: '도쿄 여행', settleMs: 1200, act: async (p) => {
+    const url = new URL(await p.locator('.tl-directions').first().getAttribute('title'));
+    if (url.searchParams.get('destination') !== '도쿄 타워' || url.searchParams.get('travelmode') !== 'transit') throw new Error(`길찾기 주소가 달라요: ${url}`);
+    await shot(p, 'directions');
+    await p.locator('.td-tab', { hasText: '체크리스트' }).click();
+    await p.locator('.tct-pack-open').click();
+    await p.locator('.tct-pack', { hasText: '상비약' }).click();
+    await shot(p, 'packing');
+    await p.getByRole('button', { name: '10개 넣기' }).click();
+    await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 8000 });
+    await p.getByText('Visit Japan Web 등록').waitFor({ timeout: 5000 });
+    await p.locator('.tct-pack-open').waitFor({ timeout: 3000 }); // 뺀 상비약이 남아 있어 버튼은 그대로
   } },
   { name: '이동 시간 + 이동 수단(도보) 저장', path: '/travel/t1', expect: '강릉 바다 여행', settleMs: 1200, act: async (p) => {
     await p.locator('.tl-travel-text.add').first().click();

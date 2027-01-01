@@ -8,7 +8,7 @@ const AccountDeletionPage = () => {
         <header className="del-header">
           <div className="del-logo">우리두리 (Twogether)</div>
           <h1>계정 및 데이터 삭제 안내</h1>
-          <p className="del-updated">최종 업데이트: 2026년 11월 6일</p>
+          <p className="del-updated">최종 업데이트: 2027년 1월 2일</p>
         </header>
 
         <section>
@@ -56,7 +56,7 @@ const AccountDeletionPage = () => {
                 <td>탈퇴 즉시 영구 삭제</td>
               </tr>
               <tr>
-                <td>커플이 함께 만든 기록<br />(공유 일정·추억·여행 계획·버킷리스트·봉인 편지·홈 화면 사진)</td>
+                <td>커플이 함께 만든 기록<br />(공유 일정·추억·여행 계획·여행 사진과 예약 정보·지출 기록·버킷리스트·봉인 편지·홈 화면 사진)</td>
                 <td>
                   커플 연결이 해제되고 <strong>30일간 보관된 뒤 영구 삭제</strong>됩니다. 보관 기간에는 두 사람 모두
                   앱에서 볼 수 없고, 남은 파트너가 지금까지의 기록을 파일로 저장하는 용도로만 쓰입니다.

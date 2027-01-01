@@ -1,9 +1,9 @@
 // src/components/Travel/Schedule/ScheduleModal.js
 // 일정 추가·수정 창 — 모든 일정이 같은 칸을 쓰고, 종류를 고르면 관련된 칸만 열림(나머지는 아래 '옵션 추가').
 // 칸 구성·영업시간·저장 값 계산은 scheduleFields.js(순수 함수).
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-    MdAccessTime, MdEditNote, MdEventNote, MdFlight, MdLink, MdPayments,
+    MdAccessTime, MdEditNote, MdEventNote, MdFlight, MdImage, MdLink, MdPayments,
 } from 'react-icons/md';
 import { toast } from 'react-toastify';
 import { SCHEDULE_CATEGORIES } from './scheduleCategories';
@@ -13,6 +13,8 @@ import {
 } from './scheduleFields';
 import HoursField from './HoursField';
 import LinkField from './LinkField';
+import PhotoPicker from '../Photos/PhotoPicker';
+import { MAX_SCHEDULE_PHOTOS } from '../Photos/tripPhotos';
 import './ScheduleModal.css';
 import { AmountRow, TextChoices } from '../Budget/BudgetParts';
 import { useBudgetPeople } from '../Budget/useBudgetPeople';
@@ -21,7 +23,7 @@ import AutoGrowTextarea from '../../common/AutoGrowTextarea';
 import useLinkFill from '../../../hooks/useLinkFill';
 import { useDialog } from '../../../hooks/useDialog';
 
-const SECTION_ICONS = { link: MdLink, hours: MdAccessTime, flight: MdFlight, booking: MdEventNote, cost: MdPayments, memo: MdEditNote };
+const SECTION_ICONS = { link: MdLink, hours: MdAccessTime, flight: MdFlight, booking: MdEventNote, photo: MdImage, cost: MdPayments, memo: MdEditNote };
 
 const FILL_LABELS = { title: '제목', location: '위치', hours: '영업시간', description: '메모' };
 
@@ -35,13 +37,15 @@ const Row = ({ label, id, value, onChange, onRemove, ...input }) => (
 );
 
 // day: 지금 보고 있는 Day(새 일정의 기본값이자 수정 중인 일정이 원래 있던 날), dayOptions: [{ day, label }],
+// uploadPhotos(고른 사진들): 저장할 때 올리고 저장할 값으로 바꿔 줌, openSections: 처음부터 열어 둘 옵션 칸(예약 추가)
 // tripCurrency: 여행의 현지 통화, rateFor(통화): 1단위당 원(모르면 null)
 // weekdayOf(day): 월=0 … 일=6 — 날짜를 바꿔 저장하면 onSave(data, 바꾼 day)로 넘겨서 TripDetail이 다른 날로 옮김
-const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOptions = [], weekdayOf = () => 0, tripCurrency = 'KRW', rateFor = () => null }) => {
+const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOptions = [], weekdayOf = () => 0, tripCurrency = 'KRW', rateFor = () => null, uploadPhotos, openSections = null }) => {
     const dialogRef = useDialog(isOpen, onClose);
     const [formData, setFormData] = useState(() => toForm(schedule, tripCurrency));
     const { payers } = useBudgetPeople();
-    const [opened, setOpened] = useState({});
+    const initialOpened = () => Object.fromEntries((openSections || []).map(key => [key, true]));
+    const [opened, setOpened] = useState(initialOpened);
     const [filledText, setFilledText] = useState('');
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
@@ -56,7 +60,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
 
     useEffect(() => {
         setFormData(toForm(schedule, tripCurrency));
-        setOpened({});
+        setOpened(initialOpened());
         setErrors({});
         setShowDeleteConfirm(false);
         linkFill.reset();
@@ -66,6 +70,11 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
     useEffect(() => {
         if (isOpen) setTargetDay(day);
     }, [isOpen, day, schedule]);
+
+    // 고른 사진의 미리보기 주소는 창을 닫을 때 정리
+    const photosRef = useRef(formData.photos);
+    useEffect(() => { photosRef.current = formData.photos; }, [formData.photos]);
+    useEffect(() => () => photosRef.current.forEach(p => { if (p.previewUrl) URL.revokeObjectURL(p.previewUrl); }), []);
 
     const { category } = formData;
     const spans = isSpanCategory(category);
@@ -141,7 +150,21 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         try {
             const scheduleData = { ...toScheduleData({ ...formData, endDay }, targetDay, { before: schedule, rate: rateFor(formData.currency) }), completed: schedule?.completed || false };
             if (schedule?.id) scheduleData.id = schedule.id;
-            await onSave(scheduleData, targetDay);
+            // 새로 고른 사진을 먼저 올림 — 실패하면 창을 그대로 두고 다시 누를 수 있게
+            const pending = formData.photos.filter(p => p.file);
+            let uploaded = [];
+            if (pending.length) {
+                try {
+                    uploaded = await uploadPhotos(pending);
+                } catch (error) {
+                    console.error('사진 올리기 실패:', error);
+                    toast.error('사진을 올리지 못했어요. 연결을 확인하고 다시 저장해 주세요.');
+                    return;
+                }
+            }
+            const nextUploaded = [...uploaded];
+            scheduleData.photos = formData.photos.map(p => (p.file ? nextUploaded.shift() : p));
+            await onSave(scheduleData, targetDay, uploaded);
         } catch (error) {
             console.error('Error saving schedule:', error);
             toast.error('일정 저장 중 오류가 발생했어요.');
@@ -304,6 +327,23 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
                                 <Row label="예약한 곳" id="schedule-booking-site" value={formData.bookingSite} onChange={(v) => setField('bookingSite', v)} placeholder="사이트나 앱 이름" />
                             </>
                         )}
+                        {isSectionShown('photo') && [['doc', '내역서'], ['photo', '장소 사진']].map(([type, label]) => (
+                            <div key={type} className="smf-row tph-row">
+                                <span className="smf-label">{label}</span>
+                                <PhotoPicker
+                                    photos={formData.photos.filter(p => p.type === type)}
+                                    type={type}
+                                    label={label}
+                                    max={MAX_SCHEDULE_PHOTOS - formData.photos.length}
+                                    onAdd={(added) => setFormData(prev => ({ ...prev, photos: [...prev.photos, ...added] }))}
+                                    onRemove={(photo) => {
+                                        if (photo.previewUrl) URL.revokeObjectURL(photo.previewUrl);
+                                        setFormData(prev => ({ ...prev, photos: prev.photos.filter(p => p.id !== photo.id) }));
+                                    }}
+                                />
+                                {type === 'doc' && closer('photo') && <button type="button" className="smf-remove" onClick={closer('photo')} aria-label="사진 빼기">×</button>}
+                            </div>
+                        ))}
                         {isSectionShown('cost') && (
                             <>
                                 <AmountRow

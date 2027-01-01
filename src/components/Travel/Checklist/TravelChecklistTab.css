@@ -116,3 +116,12 @@
     color: var(--color-gray-600);
     margin: 0;
 }
+
+/* 해외 준비물 한 번에 넣기 */
+.tct-pack-open { width: 100%; min-height: 48px; margin-bottom: 12px; padding: 0 14px; border: 1px solid var(--card-border); border-radius: 14px; background: white; box-shadow: var(--shadow-sm); display: flex; align-items: center; gap: 8px; text-align: left; font-family: inherit; font-size: 15px; color: var(--color-gray-800); cursor: pointer; }
+.tct-pack-open span { flex: 1; }
+.tct-pack-open svg { flex: none; font-size: 20px; color: var(--color-primary-deep); }
+.tct-pack { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-bottom: 1px solid var(--color-row-line); cursor: pointer; }
+.tct-pack input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-primary-deep); }
+.tct-pack b { display: block; font-size: 15px; color: var(--color-gray-800); }
+.tct-pack small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--color-text-label); }

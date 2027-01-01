@@ -18,6 +18,7 @@ import { mergeRegions, tripPlaceName } from './regions/regionData';
 import { matchRegions } from './regions/regionMatch';
 import { commitBatch, safeAddDoc, safeDeleteDoc, safeSetDoc, safeUpdateDoc } from './offlineWrite';
 import { reportSubscribeError } from './subscribeError';
+import { deleteTripPhotoFiles } from './storageService';
 
 export const createTrip = async (tripData, userId = 'anonymous', coupleId = null) => {
   const tripRef = doc(collection(db, 'trips'));
@@ -130,15 +131,16 @@ export const deleteTrip = async (tripId, userId = 'anonymous', coupleId = null) 
   // trips/{id}/travelDecisions·checklists 서브컬렉션은 남겼는데, 이 둘의 규칙은 exists(trips/{id})로
   // 권한을 확인해서 여행이 지워진 뒤엔 앱에서 영영 읽지도 지우지도 못하는 데이터가 됐음(사용자는 지웠다고
   // 생각한 후보 가격·주소·메모가 남음). 규칙의 exists()는 배치 실행 전 상태를 보므로 같은 배치에 넣어도 통과함.
-  const [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap, expensesSnap, settlementsSnap] = await Promise.all([
+  const [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap, expensesSnap, settlementsSnap, photosSnap] = await Promise.all([
     getDocs(query(collection(db, 'tripSchedules'), where('tripId', '==', tripId))),
     getDocs(query(collection(db, 'travelTimes'), where('tripId', '==', tripId))),
     getDocs(collection(db, 'trips', tripId, 'travelDecisions')),
     getDocs(collection(db, 'trips', tripId, 'checklists')),
     getDocs(collection(db, 'trips', tripId, 'expenses')),
     getDocs(collection(db, 'trips', tripId, 'settlements')),
+    getDocs(collection(db, 'trips', tripId, 'photos')),
   ]);
-  const childRefs = [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap, expensesSnap, settlementsSnap]
+  const childRefs = [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap, expensesSnap, settlementsSnap, photosSnap]
     .flatMap((snap) => snap.docs.map((d) => d.ref));
 
   // 보통은 한 배치(원자적)로 끝남. 하위 데이터가 아주 많을 때만 하위부터 나눠 지운 뒤(여행이 아직 있어야
@@ -160,6 +162,8 @@ export const deleteTrip = async (tripId, userId = 'anonymous', coupleId = null) 
     batch.delete(doc(db, 'events', calendarEventId));
   }
   await commitBatch(batch);
+  // 사진 파일은 문서를 지운 뒤 정리(실패해도 삭제는 끝난 것으로 봄)
+  deleteTripPhotoFiles([...photoPathsOf(schedulesSnap.docs), ...photosSnap.docs.map((d) => d.data().path)]);
 
   if (!calendarEventId) {
     // 레거시 여행: tripId로 쿼리해서 이벤트 삭제
@@ -170,6 +174,9 @@ export const deleteTrip = async (tripId, userId = 'anonymous', coupleId = null) 
     }
   }
 };
+
+// 일정 문서들에 들어 있는 사진 파일 경로
+const photoPathsOf = (scheduleDocs) => scheduleDocs.flatMap((d) => (d.data().schedules || []).flatMap((s) => (s.photos || []).map((p) => p.path)));
 
 const normalizeSchedules = (schedules) => schedules.map((schedule, index) => ({
   ...schedule,
@@ -288,6 +295,7 @@ export const trimTripSchedules = async (tripId, newDays, mode = 'move') => {
     refs.slice(i, i + DELETE_BATCH_LIMIT).forEach(ref => batch.delete(ref));
     await commitBatch(batch);
   }
+  if (mode === 'delete') deleteTripPhotoFiles(photoPathsOf(over));
   return items.length;
 };
 

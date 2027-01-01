@@ -4,7 +4,7 @@ import { getAuth } from 'firebase/auth';
 import { getDoc, doc } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { storage, db, functionsInstance } from '../firebase';
-import { shrinkImageForUpload } from '../utils/imageUtils';
+import { ensureBrowserDisplayableImage, shrinkImageForUpload } from '../utils/imageUtils';
 
 // file.type이 비어 있을 경우 파일명으로 content type 추론
 const inferContentType = (file) => {
@@ -178,4 +178,33 @@ export const removeHeroImage = async (coupleId) => {
     }
     throw error;
   }
+};
+
+// ===== 여행 사진(내역서·장소 사진) — trips/{coupleId}/{tripId}/{임의값} =====
+// files: File[] → [{ url, path }] (순서 유지). 중간에 실패하면 이미 올린 것을 지우고 오류
+export const uploadTripPhotoFiles = async (coupleId, tripId, files) => {
+  await validateCoupleIdAccess(coupleId);
+  await refreshAuthTokenWithClaims(coupleId);
+  const done = [];
+  try {
+    for (const original of files) {
+      if (!inferContentType(original).startsWith('image/')) throw new Error('사진 파일만 올릴 수 있어요.');
+      const file = await shrinkImageForUpload(await ensureBrowserDisplayableImage(original));
+      const token = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}${Math.random()}`).replace(/[^a-zA-Z0-9]/g, '');
+      const path = `trips/${coupleId}/${tripId}/${token}`;
+      const snapshot = await uploadBytes(ref(storage, path), file, { contentType: inferContentType(file) });
+      done.push({ path, url: await getDownloadURL(snapshot.ref), file });
+    }
+    return done;
+  } catch (error) {
+    await deleteTripPhotoFiles(done.map((p) => p.path));
+    throw error;
+  }
+};
+
+// 파일 정리 — 실패해도 화면 동작은 막지 않음(없는 파일·오프라인)
+export const deleteTripPhotoFiles = async (paths) => {
+  await Promise.all(paths.filter(Boolean).map((path) => deleteObject(ref(storage, path)).catch((error) => {
+    if (error.code !== 'storage/object-not-found') console.warn('여행 사진 파일 삭제 실패:', error.code || error);
+  })));
 };

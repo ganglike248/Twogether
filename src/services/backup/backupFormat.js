@@ -19,6 +19,7 @@ export const BACKUP_COLLECTION_KEYS = [
   'checklists',
   'expenses', // trips/{tripId}/expenses·settlements — 항목에 tripId를 같이 담음
   'settlements',
+  'photos', // trips/{tripId}/photos — 사진 파일은 안 담고 주소만
   'bucketlists',
   'decisions',
   'decisionRounds', // decisions/{topicId}/rounds — 항목에 topicId를 같이 담음

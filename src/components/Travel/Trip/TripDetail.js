@@ -5,7 +5,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useQueryModal } from '../../../hooks/useQueryModal';
 import { isOffline } from '../../../services/offlineWrite';
 import { useDialog } from '../../../hooks/useDialog';
-import { format, addDays } from 'date-fns';
+import { format, addDays, differenceInCalendarDays } from 'date-fns';
+import { MdEventNote, MdImage } from 'react-icons/md';
 import { ko } from 'date-fns/locale';
 import { toast } from 'react-toastify';
 import { useTripSchedules } from '../../../hooks/useTrip';
@@ -28,14 +29,25 @@ import TripRecordCard from '../Review/TripRecordCard';
 import TravelDecisionsTab from '../Decisions/TravelDecisionsTab';
 import BudgetTab from '../Budget/BudgetTab';
 import { rateOf } from '../Budget/budgetLogic';
+import BookingList from '../Booking/BookingList';
+import BookingSheet from '../Booking/BookingSheet';
+import PhotoGallery from '../Photos/PhotoGallery';
+import PhotoViewer from '../Photos/PhotoViewer';
+import AddPhotoSheet from '../Photos/AddPhotoSheet';
+import { collectBookings, findNextBooking, mergePhotos, photosOf, removedPhotos } from '../Photos/tripPhotos';
+import { addSchedulePhotos, addTripPhotos, deletePhoto, deletePhotoFiles, uploadPhotos } from '../../../services/tripPhotoService';
+import { useTripPhotos } from '../../../hooks/useTripPhotos';
 import { useTripBudget } from '../../../hooks/useTripBudget';
 import { isForeign } from '../../../utils/currency';
 import TravelChecklistTab from '../Checklist/TravelChecklistTab';
 import FloatingActionMenu from '../FloatingActionMenu';
 import './TripDetail.css';
 
+// 일정 탭에서 들어가는 화면(탭 줄 대신 뒤로 버튼) — 주소 ?tab=bookings|photos
+const SUB_VIEWS = ['bookings', 'photos'];
+
 const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
-    const { user } = useAuthContext();
+    const { user, coupleId } = useAuthContext();
     const navigate = useNavigate();
     const location = useLocation();
     // 모달·탭은 주소에서 파생(?tab=decisions|checklist|budget, ?modal=schedule|day-pick…) — 뒤로가기로 모달만 닫히고,
@@ -45,15 +57,17 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
     const openScheduleModal = (opts) => qm.open('schedule', {}, opts);
     const closeScheduleModal = () => {
         setSelectedSchedule(null);
+        setScheduleSections(null);
         qm.close();
     };
     const tabParam = qm.get('tab');
-    const activeTab = ['decisions', 'checklist', 'budget'].includes(tabParam) ? tabParam : 'schedule';
+    const activeTab = ['decisions', 'checklist', 'budget', ...SUB_VIEWS].includes(tabParam) ? tabParam : 'schedule';
     const setActiveTab = (tab) => navigate(tab === 'schedule' ? location.pathname : `${location.pathname}?tab=${tab}`, { replace: true });
     // 여행 중이면 오늘 Day부터 열림(그 밖엔 Day 1)
     const todayDay = getTripPhase(trip) === 'ongoing' ? getTripTodayDay(trip) : null;
     const [activeDayRaw, setActiveDay] = useState(todayDay || 1);
     const [selectedSchedule, setSelectedSchedule] = useState(null);
+    const [scheduleSections, setScheduleSections] = useState(null); // 일정 창에서 처음부터 열어 둘 칸(예약 추가)
     const [daySchedules, setDaySchedules] = useState({});
     const [travelTimes, setTravelTimes] = useState({});
     // 완료 체크는 누르는 즉시 화면에 반영(서버 확인 전) — { [scheduleId]: true|false }, 실패하면 되돌림
@@ -125,12 +139,72 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
         return unsubscribe;
     }, [trip.id, activeDay]);
 
+    const subView = SUB_VIEWS.includes(activeTab) ? activeTab : null;
+    const openSubView = (view) => navigate(`${location.pathname}?tab=${view}`);
+    const closeSubView = () => (location.key === 'default' ? navigate(location.pathname, { replace: true }) : navigate(-1));
+
+    // 사진·예약 모아보기 — 둘 다 일정에서 계산(직접 추가한 사진만 따로 저장)
+    const photoData = useTripPhotos({
+        tripId: trip.id, scheduleDocs: schedules, schedulesLoading: loading, tripDays, keepOffline: getTripPhase(trip) !== 'past',
+    });
+    const bookings = useMemo(() => collectBookings(schedules, tripDays), [schedules, tripDays]);
+
     const getDayDate = (day) => {
         try {
             const startDate = convertToDate(trip.startDate);
             if (!startDate) return `${day}일차`;
             return format(addDays(startDate, day - 1), 'MM.dd (EEE)', { locale: ko });
         } catch { return `${day}일차`; }
+    };
+
+    const dayLabel = (day) => (day ? `Day ${day} · ${getDayDate(day)}` : '출발 전');
+
+    // 사진 크게 보기(?modal=photo&k=사진&f=종류[&s=일정]) — s가 있으면 그 일정의 사진만
+    const openPhoto = (key, type, scheduleId) => qm.open('photo', { k: key, f: type, s: scheduleId });
+    const openSchedulePhotos = (schedule, type, photo) => {
+        const target = photo || photosOf(schedule, type)[0];
+        if (target) openPhoto(`s:${schedule.id}:${target.id}`, type, schedule.id);
+    };
+    const viewerPhotos = qm.modal !== 'photo' ? [] : photoData.photos.filter(p => (
+        (qm.get('f') === 'all' || p.type === qm.get('f')) && (!qm.get('s') || p.scheduleId === qm.get('s'))
+    ));
+    const handleDeletePhoto = async (photo) => {
+        if (isOffline()) { toast.info('오프라인이에요. 연결되면 다시 눌러 주세요.'); return; }
+        try {
+            await deletePhoto(trip.id, photo);
+            toast.success('사진을 삭제했어요.');
+            if (viewerPhotos.length <= 1) qm.close();
+        } catch (error) {
+            console.error('사진 삭제 실패:', error);
+            toast.error(getFriendlyErrorMessage(error, '사진을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.'));
+        }
+    };
+    // target: { scheduleId, day } | { day, memo }
+    const handleAddPhotos = async (pending, target) => {
+        if (isOffline()) { toast.info('오프라인이에요. 연결되면 다시 눌러 주세요.'); return; }
+        let uploaded = [];
+        try {
+            uploaded = await uploadPhotos(coupleId, trip.id, pending);
+            if (target.scheduleId) await addSchedulePhotos(trip.id, target.day, target.scheduleId, uploaded);
+            else await addTripPhotos(trip.id, uploaded, target, user?.uid);
+            toast.success(`사진 ${uploaded.length}장을 추가했어요.`);
+            qm.close();
+        } catch (error) {
+            console.error('사진 추가 실패:', error);
+            deletePhotoFiles(uploaded);
+            toast.error(getFriendlyErrorMessage(error, '사진을 추가하지 못했어요. 연결을 확인하고 다시 시도해 주세요.'));
+        }
+    };
+    const openScheduleOf = (schedule, day, opts) => {
+        setActiveDay(day);
+        setSelectedSchedule(schedule);
+        openScheduleModal(opts);
+    };
+    const showInDay = (day) => { setActiveDay(day); navigate(location.pathname); };
+    const openBooking = qm.modal === 'booking' ? bookings.find(b => b.schedule.id === qm.get('id')) : null;
+    const nextBooking = () => {
+        const start = convertToDate(trip.startDate);
+        return start ? findNextBooking(bookings, differenceInCalendarDays(new Date(), start) + 1, format(new Date(), 'HH:mm')) : null;
     };
 
     // 그 Day의 요일(월=0) — 영업시간을 가는 날 것만 보여줄 때
@@ -152,17 +226,21 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
         addTripRegionsFromText(trip.id, scheduleData.location).catch((error) => console.warn('여행 지역 자동 추가 실패:', error));
     };
 
-    const handleSaveSchedule = async (scheduleData, targetDay = activeDay) => {
+    const handleSaveSchedule = async (scheduleData, targetDay = activeDay, uploaded = []) => {
+        // 창을 열 때의 사진 — 뺀 사진의 파일 정리와, 그 사이 상대가 추가한 사진 지키기에 씀
+        const photosBefore = scheduleData.id ? selectedSchedule?.photos || [] : [];
         // 기존 일정의 날짜를 바꾼 경우 → 다른 날로 옮김(완료 여부·이동시간 정리는 moveTripSchedule이 처리).
         // 여러 개를 연달아 옮길 수 있게 화면은 지금 보던 날에 그대로 둠
         if (scheduleData.id && targetDay !== activeDay) {
             try {
                 await moveTripSchedule(trip.id, activeDay, targetDay, scheduleData);
+                deletePhotoFiles(removedPhotos(photosBefore, scheduleData.photos));
                 syncRegionsFromSchedule(scheduleData);
                 closeScheduleModal();
                 toast.success(`Day ${targetDay}(${getDayDate(targetDay)})로 옮겼어요.`);
             } catch (error) {
                 console.error('Error moving schedule:', error);
+                deletePhotoFiles(uploaded);
                 toast.error(getFriendlyErrorMessage(error, '일정을 옮기지 못했어요. 잠시 후 다시 시도해주세요.'));
             }
             return;
@@ -181,9 +259,10 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                 scheduleData.id && current.find(s => s.id === scheduleData.id)
                     // 완료 여부는 모달에서 편집하는 값이 아니라서 서버 최신 값을 유지(그 사이 상대가 체크했을 수 있음).
                     // 폼에 없는 값(sourceOptionId 등)도 지워지지 않게 기존 항목 위에 덮어씀
-                    ? current.map(s => s.id === scheduleData.id ? { ...s, ...scheduleData, completed: s.completed } : s)
+                    ? current.map(s => s.id === scheduleData.id ? { ...s, ...scheduleData, photos: mergePhotos(s.photos, photosBefore, scheduleData.photos), completed: s.completed } : s)
                     : [...current, { ...scheduleData, id: newId, ...(sourceOptionId ? { sourceOptionId } : {}) }]
             ));
+            deletePhotoFiles(removedPhotos(photosBefore, scheduleData.photos));
             syncRegionsFromSchedule(scheduleData);
             closeScheduleModal();
             // 새 일정을 다른 날에 넣었으면 그날로 이동해서 바로 보이게
@@ -191,6 +270,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             toast.success(scheduleData.id ? '일정이 수정됐어요.' : '일정이 추가됐어요.');
         } catch (error) {
             console.error('Error saving schedule:', error);
+            deletePhotoFiles(uploaded);
             toast.error('일정 저장 중 오류가 발생했어요.');
         }
     };
@@ -210,7 +290,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
 
         // 선택한 옵션 정보를 일정 모달에 pre-fill — 후보 칸을 일정의 같은 의미 칸으로 그대로 옮김
         // (예전엔 설명에 `[제목]`을 또 붙여서 제목이 두 번 들어갔음). 링크도 일정의 링크 칸으로.
-        const { title, description, url, address, price } = option;
+        const { title, description, url, address, price, images } = option;
         const priceNumber = normalizeIfPureNumber(price);
         const scheduleData = {
             title: title || '',
@@ -222,6 +302,8 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             time: '',
             endTime: '',
             sourceOptionId: option.id,
+            // 후보 사진도 같이 옮김(웹 사진 주소라 파일 경로는 없음)
+            photos: (images || []).map((src, i) => ({ id: `opt_${option.id}_${i}`, url: src, path: null, type: 'photo' })),
         };
 
         setSelectedSchedule(scheduleData);
@@ -230,7 +312,9 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
 
     const handleDeleteSchedule = async (scheduleId) => {
         try {
+            const photos = (daySchedules[activeDay] || []).find(s => s.id === scheduleId)?.photos;
             await mutateTripSchedule(trip.id, activeDay, (current) => current.filter(s => s.id !== scheduleId));
+            deletePhotoFiles(photos);
             deleteTravelTimesOf(trip.id, activeDay, scheduleId).catch((error) => console.warn('이동 시간 정리 실패:', error));
             toast.success('일정을 삭제했어요.');
         } catch (error) {
@@ -305,6 +389,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
     return (
         <div className="trip-detail-container">
 
+            {!subView && (<>
             {/* 헤더 + 여행 정보 카드 */}
             <TripDetailHeader
                 trip={trip}
@@ -363,9 +448,33 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             )}
             </div>
 
-            {/* Day별 일정 탭 */}
+            </>)}
+
+            {/* 예약만 보기 / 사진 모아보기 */}
+            {subView === 'bookings' && (
+                <BookingList
+                    bookings={bookings} next={nextBooking()} loading={loading}
+                    savedCount={photoData.savedCount} docCount={photoData.docCount} dayLabel={dayLabel}
+                    onBack={closeSubView}
+                    onOpen={(id) => qm.open('booking', { id })}
+                    onOpenDocs={(s) => openSchedulePhotos(s, 'doc')}
+                    onAdd={() => { setSelectedSchedule(null); setScheduleSections(['booking', 'photo']); openScheduleModal(); }}
+                />
+            )}
+            {subView === 'photos' && (
+                <PhotoGallery
+                    trip={trip} photos={photoData.photos} loading={photoData.loading} dayLabel={dayLabel}
+                    onBack={closeSubView} onAdd={() => qm.open('photo-add')} onOpen={(p, filter) => openPhoto(p.key, filter)}
+                />
+            )}
+
+            {/* 일정 탭 */}
             {activeTab === 'schedule' && (
                 <>
+                    <div className="bkg-entry">
+                        <button type="button" onClick={() => openSubView('bookings')}><MdEventNote aria-hidden="true" />예약만 보기{bookings.length > 0 && <b>{bookings.length}</b>}</button>
+                        <button type="button" onClick={() => openSubView('photos')}><MdImage aria-hidden="true" />사진 모아보기{photoData.photos.length > 0 && <b>{photoData.photos.length}</b>}</button>
+                    </div>
                     <ScheduleTimeline
                         key={activeDay}
                         activeDay={activeDay}
@@ -375,7 +484,8 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                         endInfoOf={endInfoOf}
                         rateFor={rateFor}
                         googleMap={isForeign(trip.currency)}
-                        onOpenSpan={(s, startDay) => { setActiveDay(startDay); setSelectedSchedule(s); openScheduleModal(); }}
+                        onOpenPhotos={openSchedulePhotos}
+                        onOpenSpan={(s, startDay) => openScheduleOf(s, startDay)}
                         travelTimes={travelTimes[activeDay]}
                         loading={loading}
                         onEdit={s => { setSelectedSchedule(s); openScheduleModal(); }}
@@ -467,6 +577,28 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                     weekdayOf={weekdayOf}
                     tripCurrency={trip.currency || 'KRW'}
                     rateFor={rateFor}
+                    uploadPhotos={(pending) => uploadPhotos(coupleId, trip.id, pending)}
+                    openSections={scheduleSections}
+                />
+            )}
+            {openBooking && (
+                <BookingSheet
+                    booking={openBooking} dayLabel={dayLabel} onClose={qm.close}
+                    onEdit={(b) => openScheduleOf(b.schedule, b.day, { replace: true })}
+                    onShowInDay={(b) => showInDay(b.day)}
+                    onOpenDocs={(s, p) => openSchedulePhotos(s, 'doc', p)}
+                />
+            )}
+            {qm.modal === 'photo-add' && (
+                <AddPhotoSheet
+                    scheduleOptions={schedules.filter(d => d.day <= tripDays).flatMap(d => (d.schedules || []).map(s => ({ id: s.id, day: d.day, title: s.title })))}
+                    dayOptions={dayOptions} defaultDay={todayDay || 1} onSave={handleAddPhotos} onClose={qm.close}
+                />
+            )}
+            {viewerPhotos.length > 0 && (
+                <PhotoViewer
+                    photos={viewerPhotos} startKey={qm.get('k')} dayLabel={dayLabel} onClose={qm.close}
+                    onOpenSchedule={(p) => showInDay(p.day)} onDelete={handleDeletePhoto}
                 />
             )}
 

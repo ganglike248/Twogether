@@ -4,13 +4,14 @@
 import React, { useState } from 'react';
 import { MdDateRange, MdCheck, MdExpandMore } from 'react-icons/md';
 import ScheduleItem from './ScheduleItem';
+import { getDirectionsUrl } from './directions';
 import { getScheduleCategory } from './scheduleCategories';
 import TravelTabSkeleton from '../TravelTabSkeleton';
 import TravelTimeInput from './TravelTimeInput';
 import './ScheduleTimeline.css';
 
 // 시간 없는 일정이 둘 이상이면 그 일정들에 위·아래 순서 버튼(시간 있는 일정은 시간순이라 버튼 없음)
-const TimelineList = ({ items, weekday, endInfoOf, rateFor, googleMap, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed }) => {
+const TimelineList = ({ items, weekday, endInfoOf, rateFor, googleMap, onOpenPhotos, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed }) => {
     const untimed = items.filter(s => !s.time);
     return (
     <div className="tl-list">
@@ -25,6 +26,7 @@ const TimelineList = ({ items, weekday, endInfoOf, rateFor, googleMap, travelTim
                     {...endInfoOf?.(schedule)}
                     rateFor={rateFor}
                     googleMap={googleMap}
+                    onOpenPhotos={onOpenPhotos}
                     onEdit={onEdit}
                     onToggleComplete={onToggleComplete}
                     isFirst={index === 0}
@@ -39,6 +41,7 @@ const TimelineList = ({ items, weekday, endInfoOf, rateFor, googleMap, travelTim
                         toScheduleId={items[index + 1].id}
                         initialTravelTime={travel?.time || ''}
                         initialMode={travel?.mode || 'car'}
+                        directionsUrlOf={googleMap ? (mode) => getDirectionsUrl(schedule, items[index + 1], mode) : undefined}
                         onSave={onSaveTravelTime}
                     />
                 )}
@@ -77,6 +80,7 @@ const ScheduleTimeline = ({
     endInfoOf,
     rateFor,
     googleMap,
+    onOpenPhotos,
     onOpenSpan,
     travelTimes,
     loading,
@@ -91,7 +95,7 @@ const ScheduleTimeline = ({
     const remaining = schedules.filter(s => !s.completed);
     const done = schedules.filter(s => s.completed);
 
-    const listProps = { weekday, endInfoOf, rateFor, googleMap, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed };
+    const listProps = { weekday, endInfoOf, rateFor, googleMap, onOpenPhotos, travelTimes, onEdit, onToggleComplete, onSaveTravelTime, onMoveUntimed };
 
     return (
         <div className="tl-card">

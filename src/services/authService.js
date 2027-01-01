@@ -17,6 +17,7 @@ import {
   reauthenticateWithCredential,
   reauthenticateWithPopup,
 } from 'firebase/auth';
+import { clearPhotoCache } from './photoCache';
 import {
   doc,
   setDoc,
@@ -101,6 +102,7 @@ export const signOut = async () => {
   if (uid) {
     try { await unregisterDeviceToken(uid); } catch { /* 로그아웃이 우선 */ }
   }
+  await clearPhotoCache(); // 기기에 저장해 둔 여행 내역서도 지움
   await firebaseSignOut(auth);
 };
 

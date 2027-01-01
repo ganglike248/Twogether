@@ -55,6 +55,18 @@ service firebase.storage {
         hasCoupleIdAccess(coupleId);
     }
 
+    // 여행 사진(내역서·장소 사진): 경로 trips/{coupleId}/{tripId}/{임의값} (v1.2.23~)
+    match /trips/{coupleId}/{tripId}/{filename} {
+      allow read: if request.auth != null &&
+        hasCoupleIdAccess(coupleId);
+      allow create, update: if request.auth != null &&
+        hasCoupleIdAccess(coupleId) &&
+        request.resource.size < 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+      allow delete: if request.auth != null &&
+        hasCoupleIdAccess(coupleId);
+    }
+
     // 기본: 차단
     match /{allPaths=**} {
       allow read, write: if false;

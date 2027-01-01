@@ -1,0 +1,36 @@
+/* src/components/Travel/Booking/Booking.css — 예약만 보기(화면 틀은 Photos.css, 목록 글씨는 Budget.css) */
+.bkg-next { padding: 6px 16px 12px; }
+.bkg-next-when { font-size: 14px; color: var(--color-text-label); }
+.bkg-next-when b { color: var(--color-primary-deep); }
+.bkg-next-title { max-width: 100%; min-height: 44px; padding: 0; border: none; background: none; display: flex; align-items: center; gap: 9px; text-align: left; font-family: inherit; font-size: 1.05rem; color: var(--color-gray-800); cursor: pointer; }
+.bkg-next-title span { font-family: var(--font-display); font-size: 1.8rem; }
+.bkg-next-title b { min-width: 0; overflow-wrap: anywhere; }
+.bkg-next-title svg { flex: none; color: var(--color-primary-deep); }
+.bkg-next-code { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--color-text-label); }
+.bkg-next-code b { flex: 1; min-width: 0; font-size: 1.25rem; letter-spacing: 1px; color: var(--color-gray-800); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+.bkg-saved { display: flex; align-items: center; gap: 7px; margin: 0; padding: 12px 0; border-bottom: 1px solid var(--color-row-line); font-size: 13px; line-height: 1.5; color: var(--color-paid); }
+.bkg-saved svg { flex: none; font-size: 17px; }
+.bkg-day { padding: 14px 0 2px; }
+
+.bkg-item { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--color-row-line); }
+.bkg-item-icon { flex: none; font-size: 22px; }
+.bkg-item-main { flex: 1; min-width: 0; min-height: 60px; padding: 10px 0; border: none; background: none; text-align: left; font-family: inherit; font-size: 14px; line-height: 1.5; color: var(--color-text-label); cursor: pointer; }
+.bkg-item-main > * { display: block; overflow-wrap: anywhere; }
+.bkg-item-main b { font-size: 15px; color: var(--color-gray-800); }
+.bkg-code { color: var(--color-gray-800); }
+.bkg-pending { color: var(--color-closed); }
+
+.bkg-big { padding: 8px 0 14px; border-bottom: 2px solid var(--color-primary); font-size: 14px; color: var(--color-text-label); }
+.bkg-big div { display: flex; align-items: center; }
+.bkg-big b { flex: 1; min-width: 0; font-size: 1.7rem; letter-spacing: 2px; color: var(--color-gray-800); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.bkg-pending-note { border-bottom: 2px solid var(--color-primary); }
+.bkg-value { padding: 12px 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bkg-doc { padding: 0; border: none; border-radius: 6px; background: none; cursor: pointer; }
+
+/* 일정 탭 위쪽의 들어가는 버튼 */
+.bkg-entry { display: flex; margin: 0 0 10px; background: white; border: 1px solid var(--card-border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+.bkg-entry button { flex: 1; height: 48px; padding: 0; border: none; background: none; display: flex; align-items: center; justify-content: center; gap: 6px; font-family: inherit; font-size: 15px; color: var(--color-gray-800); cursor: pointer; }
+.bkg-entry button + button { border-left: 1px solid var(--color-row-line); }
+.bkg-entry svg { font-size: 18px; color: var(--color-primary-deep); }
+.bkg-entry b { color: var(--color-primary-deep); }

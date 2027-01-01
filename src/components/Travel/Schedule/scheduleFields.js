@@ -10,6 +10,7 @@ export const SECTIONS = [
   { key: 'hours', label: '영업시간', fields: [] },
   { key: 'flight', label: '항공편', fields: ['flightNo', 'seat'] },
   { key: 'booking', label: '예약 정보', fields: ['bookingCode', 'bookingSite'] },
+  { key: 'photo', label: '사진', fields: [] },
   { key: 'cost', label: '비용', fields: ['cost'] },
   { key: 'memo', label: '메모', fields: ['description'] },
 ];
@@ -20,9 +21,9 @@ const AUTO_OPEN = {
   sight: ['link', 'hours', 'booking', 'cost'],
   activity: ['link', 'hours', 'booking', 'cost'],
   shopping: ['hours', 'cost'],
-  stay: ['booking', 'cost'],
-  flight: ['flight', 'booking', 'cost'],
-  transit: ['booking', 'cost'],
+  stay: ['booking', 'photo', 'cost'],
+  flight: ['flight', 'booking', 'photo', 'cost'],
+  transit: ['booking', 'photo', 'cost'],
 };
 
 // 체크아웃·도착처럼 끝나는 날이 따로 있는 종류 / 위치 대신 출발·도착을 적는 종류
@@ -76,7 +77,7 @@ export const toForm = (schedule, defaultCurrency = 'KRW') => {
     location: s.location || '', from: s.from || '', to: s.to || '', url, hours: s.hours || emptyHours(),
     flightNo: s.flightNo || '', seat: s.seat || '', bookingCode: s.bookingCode || '', bookingSite: s.bookingSite || '',
     currency: s.currency || (s.cost ? 'KRW' : defaultCurrency),
-    cost: s.cost ? formatAmountInput(s.cost, s.currency) : '', payer: s.payment?.payer || null, description,
+    cost: s.cost ? formatAmountInput(s.cost, s.currency) : '', payer: s.payment?.payer || null, photos: s.photos || [], description,
   };
 };
 
@@ -106,6 +107,7 @@ export const toScheduleData = (form, day, { before = null, rate = null } = {}) =
 
 export const isSectionFilled = (form, key) => {
   if (key === 'hours') return hasHours(form.hours);
+  if (key === 'photo') return form.photos.length > 0;
   return SECTIONS.find((s) => s.key === key).fields.some((f) => String(form[f] || '').trim());
 };
 

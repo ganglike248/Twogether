@@ -232,6 +232,7 @@ export const buildRecordHtml = ({ members = [], memberNames = {}, viewerUid, cou
           ${s.bookingCode ? `<div class="desc">예약번호 ${esc(s.bookingCode)}${s.bookingSite ? ` (${esc(s.bookingSite)})` : ''}</div>` : ''}
           ${s.description ? `<div class="desc">${multiline(s.description)}</div>` : ''}
           ${safeUrl(s.url) ? `<div class="desc">${linkTo(s.url, '링크 열기')}</div>` : ''}
+          ${(s.photos || []).filter((p) => safeUrl(p.url)).length ? `<div class="desc">${s.photos.filter((p) => safeUrl(p.url)).map((p, i) => linkTo(p.url, `${p.type === 'doc' ? '내역서' : '사진'} ${i + 1}`)).join(' · ')} (원본이 지워지면 열리지 않아요)</div>` : ''}
         </div></li>`).join('');
       return `<div class="sub">Day ${esc(d.day)}${date ? ` · ${fmtDate(date, false)}` : ''}</div><ul class="list">${items}</ul>`;
     }).join('');

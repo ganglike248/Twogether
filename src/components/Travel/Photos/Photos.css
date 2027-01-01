@@ -1,0 +1,52 @@
+/* src/components/Travel/Photos/Photos.css — 여행 사진(고르기 줄·모아보기·크게 보기)과 예약만 보기의 공통 화면 틀 */
+.tph-row { min-height: 74px; padding: 8px 0; box-sizing: border-box; }
+.tph-picker { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tph-thumb { position: relative; width: 56px; height: 56px; }
+.tph-thumb img, .tph-thumb-img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--color-row-line); }
+.tph-thumb button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; padding: 0; border: 2px solid white; border-radius: 50%; background: var(--color-gray-700); color: white; display: flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; }
+.tph-thumb button::after { content: ''; position: absolute; inset: -8px; }
+.tph-add { height: 44px; padding: 0 4px; border: none; background: none; font-family: inherit; font-size: 15px; font-weight: 700; color: var(--color-primary-ink); cursor: pointer; }
+
+.tph-wait { display: block; background: var(--color-row-line); }
+.tph-missing { display: flex; align-items: center; justify-content: center; background: var(--color-row-line); color: var(--color-text-label); font-size: 24px; }
+
+/* ===== 전체 화면(모아보기·예약만 보기) ===== */
+.tph-page { background: white; border: 1px solid var(--card-border); border-radius: 14px; box-shadow: var(--shadow-sm); overflow: clip; }
+.tph-head { display: flex; align-items: center; gap: 8px; padding: 10px 16px 4px; }
+.tph-title { flex: 1; margin: 0; font-size: 1.3rem; color: var(--color-gray-800); }
+.tph-select { height: 44px; padding: 0 4px; border: none; background: none; font-family: inherit; font-size: 15px; font-weight: 700; color: var(--color-primary-ink); cursor: pointer; }
+.tph-day { margin: 0; padding: 16px 16px 8px; font-size: 1.05rem; color: var(--color-gray-800); }
+.tph-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.tph-cell { position: relative; aspect-ratio: 1; padding: 0; border: none; background: var(--color-row-line); overflow: hidden; cursor: pointer; }
+.tph-cell-img { width: 100%; height: 100%; object-fit: cover; }
+.tph-cell.doc .tph-cell-img { object-position: top; }
+.tph-cell:focus-visible { outline: 3px solid var(--color-primary-dark); outline-offset: -3px; }
+.tph-mark { position: absolute; top: 7px; right: 7px; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid white; border-radius: 50%; background: rgba(51, 39, 43, 0.35); color: white; font-size: 13px; line-height: 20px; text-align: center; }
+.tph-mark.on { background: var(--color-primary-deep); }
+
+/* 하단 탭(약 56px) 바로 위에 붙음 */
+.tph-bar { position: sticky; bottom: calc(56px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 16px; background: white; border-top: 1px solid var(--color-row-line); font-size: 15px; }
+.tph-bar span { flex: 1; }
+
+/* ===== 크게 보기 ===== */
+.tph-viewer { position: fixed; inset: 0; z-index: 1100; display: flex; flex-direction: column; background: var(--color-viewer); color: white; outline: none; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.tph-viewer-top { flex: none; display: flex; align-items: center; padding: 6px 8px 6px 20px; font-size: 14px; }
+.tph-viewer-top span { flex: 1; }
+.tph-viewer-top button { width: 44px; height: 44px; padding: 0; border: none; background: none; color: white; font-size: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.tph-viewer-stage { position: relative; flex: 1; min-height: 0; }
+.tph-viewer-track { height: 100%; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.tph-viewer-track::-webkit-scrollbar { display: none; }
+.tph-viewer-slide { flex: 0 0 100%; height: 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; }
+.tph-viewer-img { max-width: 100%; max-height: 100%; object-fit: contain; touch-action: pan-x pinch-zoom; }
+.tph-viewer-img.tph-missing { width: 60%; height: 40%; }
+.tph-nav { position: absolute; top: 50%; width: 44px; height: 64px; margin-top: -32px; padding: 0; border: none; background: none; color: white; font-size: 34px; display: flex; align-items: center; justify-content: center; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.7)); cursor: pointer; }
+.tph-nav.prev { left: 0; }
+.tph-nav.next { right: 0; }
+.tph-viewer-bottom { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 20px 18px; }
+.tph-viewer-text { flex: 1; min-width: 0; }
+.tph-viewer-text b { display: block; font-size: 1.05rem; overflow-wrap: anywhere; }
+.tph-viewer-text small { font-size: 14px; opacity: 0.85; }
+.tph-viewer-code { display: block; margin-top: 4px; font-size: 1.3rem; font-weight: 700; letter-spacing: 1px; user-select: text; -webkit-user-select: text; }
+.tph-viewer .tl-chip { height: 36px; padding: 0 12px; font-size: 14px; }
+
+@media (hover: none) { .tph-nav { opacity: 0.7; } }

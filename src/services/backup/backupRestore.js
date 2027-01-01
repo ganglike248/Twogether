@@ -30,7 +30,7 @@ export const SUMMARY_GROUPS = [
   { key: 'couple', label: '커플 설정 (기념일·색상·버킷 카테고리·홈 사진)' },
 ];
 
-const TRIP_DETAIL_KEYS = ['tripSchedules', 'travelTimes', 'travelDecisions', 'checklists', 'expenses', 'settlements'];
+const TRIP_DETAIL_KEYS = ['tripSchedules', 'travelTimes', 'travelDecisions', 'checklists', 'expenses', 'settlements', 'photos'];
 
 const summaryGroupOf = (collKey, item) => {
   if (collKey === 'eventSeries') return null;
@@ -136,6 +136,7 @@ export const planRestore = async ({ db, backup, coupleId, uid, checkImage = defa
   pick('checklists', (i) => tripExists(i.tripId));
   pick('expenses', (i) => tripExists(i.tripId));
   pick('settlements', (i) => tripExists(i.tripId));
+  pick('photos', (i) => tripExists(i.tripId));
 
   // 같이 정해요의 판은 그 주제가 지금 있거나 이번에 같이 복원될 때만(규칙이 주제의 coupleId를 확인함)
   const availableTopicIds = new Set([...existing.decisions, ...writes.decisions.map((t) => t.id)]);
@@ -217,7 +218,7 @@ const withRestoreMark = (data) => {
 };
 
 const docRefFor = (db, collKey, item) => {
-  if (['travelDecisions', 'checklists', 'expenses', 'settlements'].includes(collKey)) {
+  if (['travelDecisions', 'checklists', 'expenses', 'settlements', 'photos'].includes(collKey)) {
     return doc(db, 'trips', item.tripId, collKey, item.id);
   }
   if (collKey === 'decisionRounds') return doc(db, 'decisions', item.topicId, 'rounds', item.id);

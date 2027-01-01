@@ -3,7 +3,7 @@
 
 .tl-travel {
     display: grid;
-    grid-template-columns: 20px minmax(0, 1fr);
+    grid-template-columns: 20px minmax(0, 1fr) auto;
     gap: 12px;
     align-items: center;
     padding: 12px 0;

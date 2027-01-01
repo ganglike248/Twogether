@@ -303,6 +303,13 @@ service cloud.firestore {
       allow update: if false; // 고치지 않고 취소(삭제) 후 다시 정산
     }
 
+    // 일정 없이 추가한 여행 사진(v1.2.23) — 일정 사진은 일정 항목의 photos에 있음
+    match /trips/{tripId}/photos/{photoId} {
+      allow read, delete: if isTripMine(tripId);
+      allow create, update: if isTripMine(tripId) &&
+        request.resource.data.url is string && request.resource.data.type in ['doc', 'photo'];
+    }
+
     // 환율(서버가 하루 한 번 씀) — 읽기만
     match /exchangeRates/{docId} {
       allow get: if isAuthenticated();

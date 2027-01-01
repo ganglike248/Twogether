@@ -1,11 +1,12 @@
 // src/components/Travel/ScheduleItem.js
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
-import { toast } from 'react-toastify';
-import { MdCheck, MdChevronRight, MdContentCopy, MdLink, MdLocationOn, MdKeyboardArrowUp, MdKeyboardArrowDown } from 'react-icons/md';
+import { MdCheck, MdChevronRight, MdContentCopy, MdImage, MdLink, MdLocationOn, MdKeyboardArrowUp, MdKeyboardArrowDown } from 'react-icons/md';
 import { getScheduleCategory } from './scheduleCategories';
 import { splitScheduleLink } from './scheduleLink';
 import { hoursOn, isSpanCategory } from './scheduleFields';
+import { photosOf } from '../Photos/tripPhotos';
+import { copyBookingCode } from '../Booking/copyBookingCode';
 import './ScheduleItem.css';
 import { extractUrl } from '../../../utils/appLinkUtils';
 import { formatMoney, formatWon, isForeign } from '../../../utils/currency';
@@ -28,7 +29,7 @@ const shortUrl = (url) => {
 // isFirst/isLast는 세로 연결선을 동그라미 중심에서 시작/끝내기 위한 위치 정보.
 // onMove: 시간 없는 일정의 순서 바꾸기(위 -1 / 아래 +1) — 시간 없는 일정이 둘 이상일 때만 넘어옴
 // weekday: 가는 날 요일(월=0) — 영업시간을 그날 것만 보여줌. endLabel: 끝나는 날이 다를 때 그 날짜('02.14 (일)')
-const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, rateFor, googleMap = false, onEdit, onToggleComplete, isFirst = false, isLast = false, onMove, canMoveUp, canMoveDown }) => {
+const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, rateFor, googleMap = false, onOpenPhotos, onEdit, onToggleComplete, isFirst = false, isLast = false, onMove, canMoveUp, canMoveDown }) => {
     const formatTime = (time) => {
         if (!time) return '';
         try {
@@ -93,14 +94,17 @@ const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, rateFor, google
         window.open(linkUrl, '_blank', 'noopener');
     };
 
-    const handleCopyCode = async (e) => {
+    const handleCopyCode = (e) => {
         e.stopPropagation();
-        try {
-            await navigator.clipboard.writeText(schedule.bookingCode);
-            toast.success('예약번호를 복사했어요.');
-        } catch {
-            toast.error('복사하지 못했어요. 길게 눌러 직접 복사해 주세요.');
-        }
+        copyBookingCode(schedule.bookingCode);
+    };
+    // 사진은 몇 장인지만 보여주고 누르면 크게
+    const photoRow = (type, label) => {
+        const count = photosOf(schedule, type).length;
+        return count > 0 && onOpenPhotos && {
+            key: type, label, value: `${count}장`,
+            action: <RowButton icon={MdImage} label="보기" ariaLabel={`${label} 보기`} onClick={(e) => { e.stopPropagation(); onOpenPhotos(schedule, type); }} />,
+        };
     };
 
     const stay = schedule.category === 'stay';
@@ -127,6 +131,8 @@ const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, rateFor, google
             action: <RowButton icon={MdContentCopy} label="복사" ariaLabel={`예약번호 ${schedule.bookingCode} 복사`} onClick={handleCopyCode} arrow={false} />,
         },
         schedule.bookingSite && { key: 'site', label: '예약한 곳', value: schedule.bookingSite },
+        photoRow('doc', '내역서'),
+        photoRow('photo', '사진'),
         linkUrl && {
             key: 'link', label: '링크', value: shortUrl(linkUrl),
             action: <RowButton icon={MdLink} label="열기" ariaLabel="링크 열기" title={linkUrl} onClick={handleLinkClick} />,
