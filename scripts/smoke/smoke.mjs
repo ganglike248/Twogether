@@ -99,6 +99,10 @@ const seed = async () => {
     { id: 's1', title: '안목해변 카페', time: '14:00', location: '강원특별자치도 강릉시 창해로 17', category: 'cafe', completed: true },
     { id: 's2', title: '양양 서피비치', time: '17:00', location: '', category: 'sight', completed: true },
   ] });
+  // 링크 칸 점검용 — 링크를 설명 끝 줄에 저장하던 예전 일정
+  await put('tripSchedules/t2_1', { tripId: 't2', day: 1, updatedAt: now, schedules: [
+    { id: 's4', title: '예전 링크 일정', time: '10:00', location: '', description: '창가 자리\nhttps://example.com/old', completed: false },
+  ] });
   // 기간 줄이기 점검용 — 3일째에 일정 하나
   await put('tripSchedules/t1_3', { tripId: 't1', day: 3, updatedAt: now, schedules: [
     { id: 's3', title: '중앙시장 닭강정', time: '11:00', location: '', category: 'food', completed: false },
@@ -406,6 +410,16 @@ const CHECKS = [
     await p.goBack();
     await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 5000 });
     await p.locator('.dcard', { hasText: '스모크 호텔' }).first().waitFor({ timeout: 3000 });
+  } },
+  { name: '일정 링크 칸 저장 → 링크 열기 버튼(예전 설명 속 링크 포함)', path: '/travel/t2', expect: '제주 여행', settleMs: 1200, act: async (p) => {
+    const old = p.locator('.tl-item', { hasText: '예전 링크 일정' });
+    await old.locator('.tl-link').waitFor({ timeout: 5000 });
+    if ((await old.locator('.tl-desc').innerText()).includes('http')) throw new Error('설명에 링크가 그대로 보여요');
+    await old.locator('.tl-title').click();
+    await p.locator('#schedule-url').fill('example.com/new');
+    await p.locator('.schedule-modal-btn-primary').click();
+    await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 8000 });
+    await p.locator('.tl-link[title="https://example.com/new"]').waitFor({ timeout: 5000 });
   } },
   { name: '이동 시간 + 이동 수단(도보) 저장', path: '/travel/t1', expect: '강릉 바다 여행', settleMs: 1200, act: async (p) => {
     await p.locator('.tl-travel-text.add').first().click();

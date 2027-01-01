@@ -124,6 +124,29 @@
     word-break: break-word;
 }
 
+/* 일정 링크 열기 — 위치 버튼과 같은 모양, 앱 대표색 */
+.tl-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 182, 193, 0.5);
+    background: rgba(255, 182, 193, 0.12);
+    color: var(--color-primary-dark);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.tl-link:active { background: rgba(255, 182, 193, 0.3); }
+
+.tl-link-icon {
+    flex-shrink: 0;
+    font-size: 14px;
+}
+
 .tl-cost {
     font-size: 12px;
     color: var(--color-primary-dark);

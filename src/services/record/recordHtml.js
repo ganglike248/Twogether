@@ -6,6 +6,7 @@
 
 import { MASCOT_DATA_URI } from './recordAssets';
 import { tripPlaceName } from '../regions/regionData';
+import { splitScheduleLink } from '../../components/Travel/Schedule/scheduleLink';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -222,11 +223,12 @@ export const buildRecordHtml = ({ members = [], memberNames = {}, viewerUid, cou
     const checklist = (data.checklists || []).find((c) => c.tripId === t.id)?.data?.items || [];
     const dayHtml = days.filter((d) => (d.schedules || []).length).map((d) => {
       const date = start ? new Date(start.getFullYear(), start.getMonth(), start.getDate() + d.day - 1) : null;
-      const items = [...d.schedules].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))).map((s) => `
+      const items = [...d.schedules].sort((a, b) => String(a.time || '').localeCompare(String(b.time || ''))).map((s) => ({ ...s, ...splitScheduleLink(s) })).map((s) => `
         <li class="row"><div class="when">${esc(s.time || '')}${s.endTime ? `–${esc(s.endTime)}` : ''}</div><div class="what">
           <span class="title">${esc(s.title)}</span>${s.completed ? ' <span class="check">✓</span>' : ''}
           ${[s.location, won(s.cost)].filter(Boolean).length ? `<div class="desc">${esc([s.location, won(s.cost)].filter(Boolean).join(' · '))}</div>` : ''}
           ${s.description ? `<div class="desc">${multiline(s.description)}</div>` : ''}
+          ${safeUrl(s.url) ? `<div class="desc">${linkTo(s.url, '링크 열기')}</div>` : ''}
         </div></li>`).join('');
       return `<div class="sub">Day ${esc(d.day)}${date ? ` · ${fmtDate(date, false)}` : ''}</div><ul class="list">${items}</ul>`;
     }).join('');

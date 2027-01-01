@@ -1,9 +1,11 @@
 // src/components/Travel/ScheduleItem.js
 import React from 'react';
 import { Capacitor } from '@capacitor/core';
-import { MdCheck, MdLocationOn, MdKeyboardArrowUp, MdKeyboardArrowDown } from 'react-icons/md';
+import { MdCheck, MdLink, MdLocationOn, MdKeyboardArrowUp, MdKeyboardArrowDown } from 'react-icons/md';
 import { getScheduleCategory } from './scheduleCategories';
+import { splitScheduleLink } from './scheduleLink';
 import './ScheduleItem.css';
+import { extractUrl } from '../../../utils/appLinkUtils';
 import { pressable } from '../../../utils/pressable';
 
 // 타임라인의 한 일정 — 왼쪽 동그라미가 곧 완료 체크 버튼, 시간은 제목 왼쪽 같은 줄.
@@ -60,10 +62,18 @@ const ScheduleItem = ({ schedule, onEdit, onToggleComplete, isFirst = false, isL
         }
     };
 
+    // 저장된 주소 그대로 열기 — appLinkUtils의 handleOpenLink는 안드로이드에서 네이버 링크를 앱 첫 화면으로 바꿔 장소가 안 열림
+    const handleLinkClick = (e) => {
+        e.stopPropagation();
+        window.open(linkUrl, '_blank', 'noopener');
+    };
+
     const timeText = schedule.time
         ? `${formatTime(schedule.time)}${schedule.endTime ? ` – ${formatTime(schedule.endTime)}` : ''}`
         : '';
     const hasLocation = !!(schedule.location || '').trim();
+    const { url, description } = splitScheduleLink(schedule);
+    const linkUrl = extractUrl(url);
     const hasCost = schedule.cost > 0;
 
     const railClass = [isFirst && 'tl-first', isLast && 'tl-last'].filter(Boolean).join(' ');
@@ -111,10 +121,10 @@ const ScheduleItem = ({ schedule, onEdit, onToggleComplete, isFirst = false, isL
                         )}
                     </div>
                 </div>
-                {(schedule.description || '').trim() && (
-                    <p className="tl-desc">{schedule.description}</p>
+                {description.trim() && (
+                    <p className="tl-desc">{description}</p>
                 )}
-                {(hasLocation || hasCost) && (
+                {(hasLocation || linkUrl || hasCost) && (
                     <div className="tl-meta">
                         {hasLocation && (
                             <button
@@ -124,6 +134,12 @@ const ScheduleItem = ({ schedule, onEdit, onToggleComplete, isFirst = false, isL
                             >
                                 <MdLocationOn className="tl-location-icon" />
                                 <span className="tl-location-text">{schedule.location}</span>
+                            </button>
+                        )}
+                        {linkUrl && (
+                            <button type="button" className="tl-link" onClick={handleLinkClick} title={linkUrl}>
+                                <MdLink className="tl-link-icon" aria-hidden="true" />
+                                링크 열기
                             </button>
                         )}
                         {hasCost && (

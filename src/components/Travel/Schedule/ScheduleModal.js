@@ -1,6 +1,7 @@
 // src/components/Travel/ScheduleModal.js
 import React, { useState, useEffect } from 'react';
 import { SCHEDULE_CATEGORIES } from './scheduleCategories';
+import { normalizeScheduleLink, splitScheduleLink } from './scheduleLink';
 import { toast } from 'react-toastify';
 import './ScheduleModal.css';
 import { addCommas, formatInputNumber, removeCommas } from '../../../utils/numberFormat';
@@ -31,6 +32,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         title: '',
         description: '',
         location: '',
+        url: '',
         cost: '',
         category: '',
     });
@@ -40,18 +42,23 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
     const [targetDay, setTargetDay] = useState(day);
     // 새 일정(schedule === null)에만 "링크로 자동 채우기"(v1.0.24~) — 후보에서 옮겨 온 일정은 이미 채워져 있어 안 띄움
     const isNew = !schedule;
-    const linkFill = useLinkFill();
+    const linkFill = useLinkFill({ url: formData.url, onUrlChange: (url) => {
+        setFormData(prev => ({ ...prev, url }));
+        setErrors(prev => ({ ...prev, url: '' }));
+    } });
     const [linkCollapsed, toggleLinkCollapsed] = useLinkFillCollapsed();
 
     useEffect(() => {
         setShowDeleteConfirm(false);
         if (schedule) {
+            const { url, description } = splitScheduleLink(schedule);
             setFormData({
                 time: schedule.time || '',
                 endTime: schedule.endTime || '',
                 title: schedule.title || '',
-                description: schedule.description || '',
+                description,
                 location: schedule.location || '',
+                url,
                 cost: schedule.cost ? addCommas(schedule.cost) : '',
                 category: schedule.category || '',
             });
@@ -62,6 +69,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
                 title: '',
                 description: '',
                 location: '',
+                url: '',
                 cost: '',
                 category: '',
             });
@@ -84,7 +92,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         const parsed = parseSharedText(e.clipboardData?.getData('text'));
         if (!parsed) return;
         e.preventDefault();
-        linkFill.setUrl(parsed.url || '');
+        if (parsed.url) linkFill.changeUrl(parsed.url);
         setFormData(prev => fillEmpty(prev, { title: parsed.title, location: parsed.address }));
     };
 
@@ -104,6 +112,9 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         if (formData.cost && (isNaN(removeCommas(formData.cost)) || removeCommas(formData.cost) < 0)) {
             newErrors.cost = '올바른 비용을 입력해주세요';
         }
+        if (normalizeScheduleLink(formData.url) === null) {
+            newErrors.url = '링크 주소를 확인해 주세요';
+        }
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
     };
@@ -113,13 +124,9 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         if (!validateForm()) return;
         setLoading(true);
         try {
-            // 일정엔 링크 칸이 없어서, 후보→일정 옮기기와 같은 방식으로 링크를 설명 끝에 남김(이미 들어 있으면 그대로)
-            const description = isNew && linkFill.link && !formData.description.includes(linkFill.link)
-                ? [formData.description.trim(), linkFill.link].filter(Boolean).join('\n')
-                : formData.description;
             const scheduleData = {
                 ...formData,
-                description,
+                url: normalizeScheduleLink(formData.url),
                 cost: formData.cost ? parseInt(removeCommas(formData.cost)) : 0,
                 completed: schedule?.completed || false
             };
@@ -184,7 +191,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
                                 )}
                             </>
                         )}
-                        {/* 순서: 제목 → 종류 → 날짜·시간 → 위치 → 설명 → 비용(무엇을 → 언제 → 어디서) */}
+                        {/* 순서: 제목 → 종류 → 날짜·시간 → 위치 → 링크 → 설명 → 비용(무엇을 → 언제 → 어디서) */}
                         <div className="schedule-modal-form-group">
                             <label className="schedule-modal-form-label" htmlFor="schedule-title">
                                 일정 제목 <span className="schedule-modal-required">*</span>
@@ -284,6 +291,26 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
                                 placeholder="예: 서귀포시 성산읍"
                             />
                         </div>
+
+                        {/* 새 일정에서 위쪽 자동 채우기 카드를 펼치면 그 링크 칸이 같은 값이라 여기선 숨김 */}
+                        {(!isNew || linkCollapsed || errors.url) && (
+                            <div className="schedule-modal-form-group">
+                                <label className="schedule-modal-form-label" htmlFor="schedule-url">
+                                    링크
+                                </label>
+                                <input
+                                    id="schedule-url"
+                                    type="text"
+                                    inputMode="url"
+                                    value={formData.url}
+                                    onChange={(e) => linkFill.changeUrl(e.target.value)}
+                                    onPaste={handleLinkPaste}
+                                    placeholder="링크나 공유 문구를 붙여넣으세요"
+                                    className={errors.url ? 'schedule-modal-error' : ''}
+                                />
+                                {errors.url && <span className="schedule-modal-error-text">{errors.url}</span>}
+                            </div>
+                        )}
 
                         <div className="schedule-modal-form-group">
                             <label className="schedule-modal-form-label" htmlFor="schedule-description">
