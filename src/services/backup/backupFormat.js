@@ -17,6 +17,8 @@ export const BACKUP_COLLECTION_KEYS = [
   'travelTimes',
   'travelDecisions',
   'checklists',
+  'expenses', // trips/{tripId}/expenses·settlements — 항목에 tripId를 같이 담음
+  'settlements',
   'bucketlists',
   'decisions',
   'decisionRounds', // decisions/{topicId}/rounds — 항목에 topicId를 같이 담음

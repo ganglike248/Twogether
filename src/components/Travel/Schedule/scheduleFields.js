@@ -1,7 +1,7 @@
 // src/components/Travel/Schedule/scheduleFields.js
 // 일정 창의 칸 구성(종류별로 자동으로 열리는 칸)과 영업시간·여러 날 일정 계산 — 순수 함수(scheduleFields.test.js).
 // 모든 일정은 같은 칸을 쓰고, 종류는 "처음에 어떤 칸을 열어 둘지"만 정함. 값이 있는 칸은 종류를 바꿔도 항상 열려 있음.
-import { addCommas, removeCommas } from '../../../utils/numberFormat';
+import { formatAmountInput, parseAmount } from '../../../utils/currency';
 import { normalizeScheduleLink, splitScheduleLink } from './scheduleLink';
 
 // 옵션 칸 — 화면 순서와 같음. fields: 이 칸에 들어가는 폼 값
@@ -67,27 +67,39 @@ const cleanHours = (hours) => {
 };
 
 // ===== 폼 ↔ 저장 값 =====
-export const toForm = (schedule) => {
+// defaultCurrency: 새 비용의 통화(여행의 현지 통화)
+export const toForm = (schedule, defaultCurrency = 'KRW') => {
   const s = schedule || {};
   const { url, description } = splitScheduleLink(s);
   return {
     title: s.title || '', category: s.category || '', time: s.time || '', endTime: s.endTime || '', endDay: s.endDay || null,
     location: s.location || '', from: s.from || '', to: s.to || '', url, hours: s.hours || emptyHours(),
     flightNo: s.flightNo || '', seat: s.seat || '', bookingCode: s.bookingCode || '', bookingSite: s.bookingSite || '',
-    cost: s.cost ? addCommas(s.cost) : '', description,
+    currency: s.currency || (s.cost ? 'KRW' : defaultCurrency),
+    cost: s.cost ? formatAmountInput(s.cost, s.currency) : '', payer: s.payment?.payer || null, description,
   };
 };
 
 const TRIMMED = ['title', 'location', 'from', 'to', 'flightNo', 'seat', 'bookingCode', 'bookingSite', 'description'];
 
-export const toScheduleData = (form, day) => {
-  const data = { ...form };
+// before: 고치기 전 일정, rate: 지금 환율 — 이미 낸 비용은 낼 때 환율·청구 금액을 그대로 둠(통화를 바꿨으면 지금 환율)
+export const toScheduleData = (form, day, { before = null, rate = null } = {}) => {
+  const { payer, ...data } = form;
+  const cost = parseAmount(form.cost);
+  const kept = before?.payment && (before.currency || 'KRW') === form.currency ? before.payment : null;
   TRIMMED.forEach((key) => { data[key] = (form[key] || '').trim(); });
   return {
     ...data,
     url: normalizeScheduleLink(form.url) || '',
     hours: cleanHours(form.hours),
-    cost: form.cost ? parseInt(removeCommas(form.cost), 10) : 0,
+    cost,
+    payment: cost > 0 && payer ? {
+      payer,
+      rate: kept?.rate || rate,
+      billKrw: kept && before.cost === cost ? kept.billKrw || 0 : 0,
+      split: kept?.split ?? true,
+      atMs: kept?.atMs || Date.now(),
+    } : null,
     endDay: isSpanCategory(form.category) ? Math.max(form.endDay || day, day) : null,
   };
 };

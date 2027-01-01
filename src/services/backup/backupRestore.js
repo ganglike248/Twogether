@@ -22,7 +22,7 @@ export const SUMMARY_GROUPS = [
   { key: 'events', label: '일정' },
   { key: 'personal_events', label: '내 개인 일정' },
   { key: 'trips', label: '여행' },
-  { key: 'tripDetails', label: '여행 세부 내용 (일정표·선택 사항·체크리스트)' },
+  { key: 'tripDetails', label: '여행 세부 내용 (일정표·선택 사항·체크리스트·예산)' },
   { key: 'bucketlists', label: '버킷리스트' },
   { key: 'decisions', label: '같이 정해요 (주제·지난 결정)' },
   { key: 'sealedMessages', label: '봉인 편지' },
@@ -30,7 +30,7 @@ export const SUMMARY_GROUPS = [
   { key: 'couple', label: '커플 설정 (기념일·색상·버킷 카테고리·홈 사진)' },
 ];
 
-const TRIP_DETAIL_KEYS = ['tripSchedules', 'travelTimes', 'travelDecisions', 'checklists'];
+const TRIP_DETAIL_KEYS = ['tripSchedules', 'travelTimes', 'travelDecisions', 'checklists', 'expenses', 'settlements'];
 
 const summaryGroupOf = (collKey, item) => {
   if (collKey === 'eventSeries') return null;
@@ -134,6 +134,8 @@ export const planRestore = async ({ db, backup, coupleId, uid, checkImage = defa
   pick('travelTimes', (i) => tripExists(i.data.tripId));
   pick('travelDecisions', (i) => tripExists(i.tripId));
   pick('checklists', (i) => tripExists(i.tripId));
+  pick('expenses', (i) => tripExists(i.tripId));
+  pick('settlements', (i) => tripExists(i.tripId));
 
   // 같이 정해요의 판은 그 주제가 지금 있거나 이번에 같이 복원될 때만(규칙이 주제의 coupleId를 확인함)
   const availableTopicIds = new Set([...existing.decisions, ...writes.decisions.map((t) => t.id)]);
@@ -215,7 +217,7 @@ const withRestoreMark = (data) => {
 };
 
 const docRefFor = (db, collKey, item) => {
-  if (collKey === 'travelDecisions' || collKey === 'checklists') {
+  if (['travelDecisions', 'checklists', 'expenses', 'settlements'].includes(collKey)) {
     return doc(db, 'trips', item.tripId, collKey, item.id);
   }
   if (collKey === 'decisionRounds') return doc(db, 'decisions', item.topicId, 'rounds', item.id);

@@ -84,6 +84,7 @@
 }
 
 .trip-modal-form-group input,
+.trip-modal-form-group .trip-modal-select,
 .trip-modal-form-group textarea {
     width: 100%;
     padding: 0.6rem 0.75rem;
@@ -105,6 +106,13 @@
 .trip-modal-form-group input.trip-modal-error,
 .trip-modal-form-group textarea.trip-modal-error {
     border-color: var(--color-danger);
+}
+
+.trip-modal-currency-hint {
+    display: block;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    color: var(--color-text-desc);
 }
 
 .trip-modal-form-group textarea {

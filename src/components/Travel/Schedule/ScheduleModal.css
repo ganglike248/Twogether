@@ -115,10 +115,13 @@
 .smf-title {
     height: 54px;
     border-bottom: 2px solid var(--color-primary);
-    font-size: 1.25rem;
+    font-size: 1.25rem !important; /* 전역 입력칸 1rem !important(iOS 확대 방지)보다 크게 — 1rem 이상이라 안전 */
 }
 
-.smf-title:focus { border-bottom-color: var(--color-primary-dark); }
+/* 전역 input:focus의 분홍 그림자를 끔 — 이 창은 줄의 밑선 색으로 포커스를 보여줌 */
+.schedule-modal-body .smf-input:focus,
+.schedule-modal-body .smf-title:focus { box-shadow: none; }
+.schedule-modal-body .smf-title:focus { border-bottom-color: var(--color-primary-dark); }
 .smf-title[aria-invalid="true"] { border-bottom-color: var(--color-danger); }
 
 .smf-input::placeholder,

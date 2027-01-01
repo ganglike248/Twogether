@@ -196,11 +196,11 @@
     word-break: break-word;
 }
 
-/* ===== 메인 탭 (Day별 일정 / 선택 사항 / 체크리스트) ===== */
+/* ===== 메인 탭 (일정 / 선택 사항 / 체크리스트 / 예산) ===== */
 .td-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: 0.8fr 1.25fr 1.35fr 0.8fr; /* 글자 수에 맞춰 — 좁은 화면에서도 배지까지 한 줄 */
+    gap: 2px;
     background: #ffffff;
     border-radius: 14px;
     border: 1px solid var(--card-border);

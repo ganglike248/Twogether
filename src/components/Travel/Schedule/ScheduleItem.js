@@ -8,6 +8,7 @@ import { splitScheduleLink } from './scheduleLink';
 import { hoursOn, isSpanCategory } from './scheduleFields';
 import './ScheduleItem.css';
 import { extractUrl } from '../../../utils/appLinkUtils';
+import { formatMoney, formatWon, isForeign } from '../../../utils/currency';
 import { pressable } from '../../../utils/pressable';
 
 // 정보 줄 끝의 작은 버튼(지도·열기·복사)
@@ -27,7 +28,7 @@ const shortUrl = (url) => {
 // isFirst/isLast는 세로 연결선을 동그라미 중심에서 시작/끝내기 위한 위치 정보.
 // onMove: 시간 없는 일정의 순서 바꾸기(위 -1 / 아래 +1) — 시간 없는 일정이 둘 이상일 때만 넘어옴
 // weekday: 가는 날 요일(월=0) — 영업시간을 그날 것만 보여줌. endLabel: 끝나는 날이 다를 때 그 날짜('02.14 (일)')
-const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, onEdit, onToggleComplete, isFirst = false, isLast = false, onMove, canMoveUp, canMoveDown }) => {
+const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, rateFor, googleMap = false, onEdit, onToggleComplete, isFirst = false, isLast = false, onMove, canMoveUp, canMoveDown }) => {
     const formatTime = (time) => {
         if (!time) return '';
         try {
@@ -43,6 +44,11 @@ const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, onEdit, onToggl
         e.stopPropagation();
         const query = schedule.location;
         const encodedQuery = encodeURIComponent(query);
+        // 현지 통화가 외화인 여행은 구글 지도(앱이 있으면 앱으로 열림) — 네이버지도는 해외 장소를 거의 못 찾음
+        if (googleMap) {
+            window.open(`https://www.google.com/maps/search/?api=1&query=${encodedQuery}`, '_blank', 'noopener');
+            return;
+        }
         const ua = navigator.userAgent;
         const isAndroid = /android/i.test(ua);
         const isIOS = /iphone|ipad|ipod/i.test(ua);
@@ -127,6 +133,9 @@ const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, onEdit, onToggl
         },
     ].filter(Boolean);
 
+    const costRate = schedule.payment?.rate || rateFor?.(schedule.currency);
+    const costWon = !isForeign(schedule.currency) ? '' : schedule.payment?.billKrw ? formatWon(schedule.payment.billKrw) : costRate ? `약 ${formatWon(schedule.cost * costRate)}` : '';
+
     const railClass = [isFirst && 'tl-first', isLast && 'tl-last'].filter(Boolean).join(' ');
 
     const category = getScheduleCategory(schedule.category);
@@ -192,7 +201,11 @@ const ScheduleItem = ({ schedule, weekday, endLabel, nights = 0, onEdit, onToggl
                     <p className="tl-desc">{description}</p>
                 )}
                 {schedule.cost > 0 && (
-                    <span className="tl-cost">{Number(schedule.cost).toLocaleString()}원</span>
+                    <div className="tl-money">
+                        <span className={`tl-paid ${schedule.payment ? 'on' : ''}`}>{schedule.payment ? '결제 완료' : '예상'}</span>
+                        <span className="tl-cost">{formatMoney(schedule.cost, schedule.currency)}</span>
+                        {costWon && <small>{costWon}</small>}
+                    </div>
                 )}
             </div>
         </div>

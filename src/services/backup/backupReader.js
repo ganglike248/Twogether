@@ -37,17 +37,21 @@ export const readBackupData = async ({ db, coupleId, uid, includeSealedContent =
   const tripsSnap = await readWhere(db, 'trips', ['coupleId', coupleId]);
   const trips = toItems(tripsSnap);
   const tripDetails = await Promise.all(trips.map(async ({ id: tripId }) => {
-    const [schedules, times, decisions, checklists] = await Promise.all([
+    const [schedules, times, decisions, checklists, expenses, settlements] = await Promise.all([
       readWhere(db, 'tripSchedules', ['tripId', tripId]),
       readWhere(db, 'travelTimes', ['tripId', tripId]),
       getDocsFromServer(collection(db, 'trips', tripId, 'travelDecisions')),
       getDocsFromServer(collection(db, 'trips', tripId, 'checklists')),
+      getDocsFromServer(collection(db, 'trips', tripId, 'expenses')),
+      getDocsFromServer(collection(db, 'trips', tripId, 'settlements')),
     ]);
     return {
       tripSchedules: toItems(schedules),
       travelTimes: toItems(times),
       travelDecisions: toItems(decisions, { tripId }),
       checklists: toItems(checklists, { tripId }),
+      expenses: toItems(expenses, { tripId }),
+      settlements: toItems(settlements, { tripId }),
     };
   }));
 
@@ -89,6 +93,8 @@ export const readBackupData = async ({ db, coupleId, uid, includeSealedContent =
     travelTimes: flat('travelTimes'),
     travelDecisions: flat('travelDecisions'),
     checklists: flat('checklists'),
+    expenses: flat('expenses'),
+    settlements: flat('settlements'),
     bucketlists: toItems(bucketSnap),
     decisions,
     decisionRounds,

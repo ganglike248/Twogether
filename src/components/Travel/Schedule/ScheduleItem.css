@@ -136,6 +136,11 @@
 .tl-chip .tl-chip-arrow { margin: 0 -3px 0 -2px; }
 .tl-chip:active { background: var(--color-primary); }
 
+.tl-money { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.tl-money small { font-size: 13px; color: var(--color-text-label); }
+.tl-paid { padding: 3px 8px; border-radius: 7px; background: var(--color-row-line); color: var(--color-text-label); font-size: 13px; }
+.tl-paid.on { background: var(--color-paid-light); color: var(--color-paid); }
+
 .tl-cost {
     font-size: 15px;
     font-weight: 700;
@@ -157,7 +162,7 @@
 }
 
 .tl-item-done .tl-rows,
-.tl-item-done .tl-cost {
+.tl-item-done .tl-money {
     opacity: 0.55;
 }
 

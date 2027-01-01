@@ -130,13 +130,15 @@ export const deleteTrip = async (tripId, userId = 'anonymous', coupleId = null) 
   // trips/{id}/travelDecisions·checklists 서브컬렉션은 남겼는데, 이 둘의 규칙은 exists(trips/{id})로
   // 권한을 확인해서 여행이 지워진 뒤엔 앱에서 영영 읽지도 지우지도 못하는 데이터가 됐음(사용자는 지웠다고
   // 생각한 후보 가격·주소·메모가 남음). 규칙의 exists()는 배치 실행 전 상태를 보므로 같은 배치에 넣어도 통과함.
-  const [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap] = await Promise.all([
+  const [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap, expensesSnap, settlementsSnap] = await Promise.all([
     getDocs(query(collection(db, 'tripSchedules'), where('tripId', '==', tripId))),
     getDocs(query(collection(db, 'travelTimes'), where('tripId', '==', tripId))),
     getDocs(collection(db, 'trips', tripId, 'travelDecisions')),
     getDocs(collection(db, 'trips', tripId, 'checklists')),
+    getDocs(collection(db, 'trips', tripId, 'expenses')),
+    getDocs(collection(db, 'trips', tripId, 'settlements')),
   ]);
-  const childRefs = [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap]
+  const childRefs = [schedulesSnap, travelTimesSnap, decisionsSnap, checklistsSnap, expensesSnap, settlementsSnap]
     .flatMap((snap) => snap.docs.map((d) => d.ref));
 
   // 보통은 한 배치(원자적)로 끝남. 하위 데이터가 아주 많을 때만 하위부터 나눠 지운 뒤(여행이 아직 있어야

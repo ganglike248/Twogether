@@ -14,7 +14,8 @@ import {
 import HoursField from './HoursField';
 import LinkField from './LinkField';
 import './ScheduleModal.css';
-import { formatInputNumber, removeCommas } from '../../../utils/numberFormat';
+import { AmountRow, TextChoices } from '../Budget/BudgetParts';
+import { useBudgetPeople } from '../Budget/useBudgetPeople';
 import { parseSharedText } from '../../../utils/sharedTextParser';
 import AutoGrowTextarea from '../../common/AutoGrowTextarea';
 import useLinkFill from '../../../hooks/useLinkFill';
@@ -25,20 +26,21 @@ const SECTION_ICONS = { link: MdLink, hours: MdAccessTime, flight: MdFlight, boo
 const FILL_LABELS = { title: '제목', location: '위치', hours: '영업시간', description: '메모' };
 
 // 이름 + 값 한 줄
-const Row = ({ label, id, value, onChange, onRemove, children, ...input }) => (
+const Row = ({ label, id, value, onChange, onRemove, ...input }) => (
     <div className="smf-row">
         <label className="smf-label" htmlFor={id}>{label}</label>
-        {children}
         <input id={id} type="text" className="smf-input" value={value} onChange={(e) => onChange(e.target.value)} {...input} />
         {onRemove && <button type="button" className="smf-remove" onClick={onRemove} aria-label={`${label} 빼기`}>×</button>}
     </div>
 );
 
 // day: 지금 보고 있는 Day(새 일정의 기본값이자 수정 중인 일정이 원래 있던 날), dayOptions: [{ day, label }],
+// tripCurrency: 여행의 현지 통화, rateFor(통화): 1단위당 원(모르면 null)
 // weekdayOf(day): 월=0 … 일=6 — 날짜를 바꿔 저장하면 onSave(data, 바꾼 day)로 넘겨서 TripDetail이 다른 날로 옮김
-const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOptions = [], weekdayOf = () => 0 }) => {
+const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOptions = [], weekdayOf = () => 0, tripCurrency = 'KRW', rateFor = () => null }) => {
     const dialogRef = useDialog(isOpen, onClose);
-    const [formData, setFormData] = useState(() => toForm(schedule));
+    const [formData, setFormData] = useState(() => toForm(schedule, tripCurrency));
+    const { payers } = useBudgetPeople();
     const [opened, setOpened] = useState({});
     const [filledText, setFilledText] = useState('');
     const [loading, setLoading] = useState(false);
@@ -53,7 +55,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
     const linkFill = useLinkFill({ url: formData.url, onUrlChange: (url) => setField('url', url) });
 
     useEffect(() => {
-        setFormData(toForm(schedule));
+        setFormData(toForm(schedule, tripCurrency));
         setOpened({});
         setErrors({});
         setShowDeleteConfirm(false);
@@ -127,9 +129,6 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         if (sameDay && formData.time && formData.endTime && formData.time >= formData.endTime) {
             newErrors.endTime = stay ? '체크아웃은 체크인보다 늦어야 해요' : '종료 시간은 시작 시간보다 늦어야 해요';
         }
-        if (formData.cost && (isNaN(removeCommas(formData.cost)) || removeCommas(formData.cost) < 0)) {
-            newErrors.cost = '올바른 비용을 입력해 주세요';
-        }
         if (normalizeScheduleLink(formData.url) === null) newErrors.url = '링크 주소를 확인해 주세요';
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -140,7 +139,7 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
         if (!validateForm()) return;
         setLoading(true);
         try {
-            const scheduleData = { ...toScheduleData({ ...formData, endDay }, targetDay), completed: schedule?.completed || false };
+            const scheduleData = { ...toScheduleData({ ...formData, endDay }, targetDay, { before: schedule, rate: rateFor(formData.currency) }), completed: schedule?.completed || false };
             if (schedule?.id) scheduleData.id = schedule.id;
             await onSave(scheduleData, targetDay);
         } catch (error) {
@@ -307,10 +306,15 @@ const ScheduleModal = ({ isOpen, onClose, schedule, onSave, onDelete, day, dayOp
                         )}
                         {isSectionShown('cost') && (
                             <>
-                                <Row label="비용" id="schedule-cost" value={formData.cost} onChange={(v) => setField('cost', formatInputNumber(v))} onRemove={closer('cost')} placeholder="0" inputMode="numeric">
-                                    <span className="smf-prefix">₩</span>
-                                </Row>
-                                {errors.cost && <div className="smf-note bad" role="alert">{errors.cost}</div>}
+                                <AmountRow
+                                    id="schedule-cost" label="비용"
+                                    amount={formData.cost} currency={formData.currency} tripCurrency={tripCurrency} rate={rateFor(formData.currency)}
+                                    onAmount={(v) => setField('cost', v)} onCurrency={(v) => setField('currency', v)} onRemove={closer('cost')}
+                                />
+                                <div className="smf-row">
+                                    <span className="smf-label">결제</span>
+                                    <TextChoices label="낸 사람" options={[{ key: null, label: '아직' }, ...payers]} value={formData.payer} onChange={(v) => setField('payer', v)} />
+                                </div>
                             </>
                         )}
                         {isSectionShown('memo') && (

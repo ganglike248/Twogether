@@ -19,6 +19,8 @@
   --color-primary-ink: #8a2f4a; /* 연분홍 바탕(primary-light) 버튼 위 글씨 */
   --color-row-line: #efe6e8; /* 네모 칸 없이 줄로 나누는 입력·정보 줄의 얇은 선 */
   --color-text-label: #6b585f; /* 보조 설명·자리표시 */
+  --color-paid: #1f6b4a; /* 결제 완료 표시 */
+  --color-paid-light: #dff3ea;
   --color-closed: #b3402f; /* 쉬는 날 안내 */
   --color-primary-medium: #FF9BAC; /* primary와 dark 사이 — hover·테두리·진행 링 등 보조 강조(v1.0.38, 예전 하드코딩 #ff9bac 통합) */
   --color-danger: #FF6B6B;

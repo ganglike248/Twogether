@@ -11,6 +11,8 @@ import RegionPicker from './RegionPicker';
 import { matchRegions, suggestRegionsFromSchedules } from '../../../services/regions/regionMatch';
 import { useTripSchedules } from '../../../hooks/useTrip';
 import { describeRegions } from '../../../services/regions/regionData';
+import { CURRENCIES, getCurrency } from '../../../utils/currency';
+import { josa } from '../../../utils/josa';
 import { useDialog } from '../../../hooks/useDialog';
 import { getTripDayCount, getOverflowSchedules } from '../../../services/tripPhase';
 
@@ -22,6 +24,7 @@ const TripModal = ({ isOpen, onClose, trip, onSave }) => {
         startDate: '',
         endDate: '',
         budget: '',
+        currency: 'KRW',
         description: '',
     });
     const [loading, setLoading] = useState(false);
@@ -53,6 +56,7 @@ const TripModal = ({ isOpen, onClose, trip, onSave }) => {
                 startDate: formatDateForInput(trip.startDate),
                 endDate: formatDateForInput(trip.endDate),
                 budget: trip.budget ? addCommas(trip.budget) : '',
+                currency: trip.currency || 'KRW',
                 description: trip.description || '',
             });
         } else {
@@ -62,6 +66,7 @@ const TripModal = ({ isOpen, onClose, trip, onSave }) => {
                 startDate: '',
                 endDate: '',
                 budget: '',
+                currency: 'KRW',
                 description: '',
             });
         }
@@ -130,6 +135,8 @@ const TripModal = ({ isOpen, onClose, trip, onSave }) => {
 
             if (trip?.id) {
                 tripData.id = trip.id;
+                // 통화가 바뀌면 예전 통화로 적어 둔 환율은 지움
+                if (formData.currency !== (trip.currency || 'KRW')) tripData.manualRate = null;
             }
 
             await onSave(tripData, overflowMode ? { overflowMode } : undefined);
@@ -265,6 +272,23 @@ const TripModal = ({ isOpen, onClose, trip, onSave }) => {
                                 className={errors.budget ? 'trip-modal-error' : ''}
                             />
                             {errors.budget && <span className="trip-modal-error-text">{errors.budget}</span>}
+                        </div>
+
+                        <div className="trip-modal-form-group">
+                            <label className="trip-modal-form-label" htmlFor="trip-currency">
+                                현지 통화
+                            </label>
+                            <select
+                                id="trip-currency"
+                                className="trip-modal-select"
+                                value={formData.currency}
+                                onChange={(e) => handleChange('currency', e.target.value)}
+                            >
+                                {CURRENCIES.map(c => <option key={c.code} value={c.code}>{c.label}</option>)}
+                            </select>
+                            {formData.currency !== 'KRW' && (
+                                <span className="trip-modal-currency-hint">비용을 {josa(getCurrency(formData.currency).name, '으로', '로')} 적을 수 있고, 위치는 구글 지도로 열려요</span>
+                            )}
                         </div>
 
                         <div className="trip-modal-form-group">

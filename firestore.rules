@@ -283,6 +283,32 @@ service cloud.firestore {
         isCoupleMe(get(/databases/$(database)/documents/trips/$(tripId)).data.coupleId);
     }
 
+    // 여행 예산(v1.2.22): 일정에 없는 지출 + 정산 기록 — 커플 멤버만
+    function isTripMine(tripId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/trips/$(tripId)) &&
+        isCoupleMe(get(/databases/$(database)/documents/trips/$(tripId)).data.coupleId);
+    }
+    match /trips/{tripId}/expenses/{expenseId} {
+      allow read, delete: if isTripMine(tripId);
+      allow create, update: if isTripMine(tripId) &&
+        request.resource.data.title is string &&
+        request.resource.data.amount is number && request.resource.data.amount > 0;
+    }
+    match /trips/{tripId}/settlements/{settlementId} {
+      allow read, delete: if isTripMine(tripId);
+      allow create: if isTripMine(tripId) &&
+        request.resource.data.items is list &&
+        request.resource.data.amount is number && request.resource.data.amount >= 0;
+      allow update: if false; // 고치지 않고 취소(삭제) 후 다시 정산
+    }
+
+    // 환율(서버가 하루 한 번 씀) — 읽기만
+    match /exchangeRates/{docId} {
+      allow get: if isAuthenticated();
+      allow list, write: if false;
+    }
+
     // 봉인 편지함 (v0.4.22): 존재 여부(제목/예정시각/봉인상태)는 커플 둘 다 항상 읽기 가능하지만,
     // 실제 내용(content/imageUrl)은 private 서브컬렉션으로 분리해서 봉인 중엔 진짜로 안 보이게 함
     // (문서 단위로만 read를 막을 수 있는 Firestore 규칙 특성상, 같은 문서에 두면 봉인 중에도

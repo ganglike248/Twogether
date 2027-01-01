@@ -99,6 +99,12 @@ const seed = async () => {
     { id: 's1', title: '안목해변 카페', time: '14:00', location: '강원특별자치도 강릉시 창해로 17', category: 'cafe', completed: true },
     { id: 's2', title: '양양 서피비치', time: '17:00', location: '', category: 'sight', completed: true },
   ] });
+  // 예산 점검용 — 현지 통화가 엔인 여행(예정 1건) + 서버가 받아 둔 환율
+  await put('trips/t4', { ...tripBase, title: '도쿄 여행', destination: '도쿄', currency: 'JPY', budget: 1500000, categoryLimits: { shopping: 30000 }, startDate: ymd(addDays(60)), endDate: ymd(addDays(63)), status: 'planning', regions: [] });
+  await put('tripSchedules/t4_1', { tripId: 't4', day: 1, updatedAt: now, schedules: [
+    { id: 's5', title: '츠키지 초밥', time: '12:30', location: '츠키지 시장', category: 'food', cost: 3800, currency: 'JPY', completed: false },
+  ] });
+  await put('exchangeRates/latest', { rates: { JPY: 9.5 }, date: '2027-01-02', fetchedAtMs: now.getTime() });
   // 링크 칸 점검용 — 링크를 설명 끝 줄에 저장하던 예전 일정
   await put('tripSchedules/t2_1', { tripId: 't2', day: 1, updatedAt: now, schedules: [
     { id: 's4', title: '예전 링크 일정', time: '10:00', location: '', description: '창가 자리\nhttps://example.com/old', completed: false },
@@ -446,6 +452,64 @@ const CHECKS = [
     await shot(p, 'schedule-span');
     await p.locator('.tl-span').click();
     if (await p.locator('#schedule-title').inputValue() !== '제주 호텔') throw new Error('이어지는 일정을 눌렀는데 그 일정이 열리지 않아요');
+  } },
+  { name: '예산: 지출 추가(엔화) → 냈어요 창·되돌리기 → 정산(금액으로) → 취소', path: '/travel/t4?tab=budget', expect: '남는 돈', settleMs: 1200, act: async (p) => {
+    const left = (text) => p.locator('.bg-left', { hasText: text }).waitFor({ timeout: 6000 });
+    await left('1,463,900원'); // 150만 - 3,800엔 × 9.5
+    await p.locator('.fam-fab').click();
+    await p.locator('#expense-amount').fill('4000');
+    await p.getByText('약 38,000원').waitFor({ timeout: 3000 });
+    await p.locator('.bg-categories .smf-category', { hasText: '쇼핑' }).click();
+    await p.locator('#expense-title').fill('친구 선물');
+    await shot(p, 'budget-add');
+    await p.locator('.schedule-modal-btn-primary').click();
+    await left('1,425,900원');
+    await p.getByText('8,000원 넘어요').waitFor({ timeout: 3000 });
+    await p.locator('.bg-group-head', { hasText: '식비' }).click();
+    await shot(p, 'budget-main');
+    await p.getByRole('button', { name: '츠키지 초밥 냈어요' }).click();
+    await p.getByText('이 돈을 냈나요?').waitFor({ timeout: 3000 });
+    await shot(p, 'budget-pay');
+    await p.getByText('이번 여행에서 더 이상 보지 않기').click();
+    await p.locator('.schedule-modal-btn-primary').click();
+    await p.locator('.schedule-modal-container').waitFor({ state: 'detached', timeout: 8000 });
+    await p.getByRole('button', { name: '되돌리기' }).first().click();
+    await p.getByRole('button', { name: '츠키지 초밥 냈어요' }).click(); // 이번엔 창 없이 바로
+    await p.getByRole('button', { name: '츠키지 초밥 냈어요' }).waitFor({ state: 'detached', timeout: 8000 });
+    await p.locator('.bg-views button', { hasText: '정산' }).click();
+    await p.locator('.bg-settle-head b', { hasText: '37,050원' }).waitFor({ timeout: 5000 }); // (36,100 + 38,000) / 2
+    await p.locator('.bg-due-main', { hasText: '친구 선물' }).click();
+    await shot(p, 'budget-settle');
+    await p.locator('.bg-choice', { hasText: '금액으로' }).click();
+    await p.locator('.bg-due-edit .smf-input').fill('10000');
+    await p.locator('.bg-settle-head b', { hasText: '28,050원' }).waitFor({ timeout: 3000 });
+    await p.getByRole('button', { name: '고른 2개 정산 완료' }).click();
+    await p.locator('.bg-log').waitFor({ timeout: 6000 });
+    await shot(p, 'budget-settled');
+    await p.locator('.bg-log .tl-chip').click();
+    await p.locator('.confirm-modal-card .btn-danger').click();
+    await p.locator('.bg-log').waitFor({ state: 'detached', timeout: 6000 });
+  } },
+  { name: '예산: 환율 직접 적기·한도 저장, 날짜별, 일정 카드의 원화', path: '/travel/t4?tab=budget', expect: '100엔 950원', settleMs: 1200, act: async (p) => {
+    await p.locator('.bg-summary .tl-chip').click();
+    await p.locator('.bg-choice', { hasText: '직접 적기' }).click();
+    await p.locator('#budget-rate').fill('900');
+    await shot(p, 'budget-rate');
+    await p.locator('.schedule-modal-btn-primary').click();
+    await p.locator('.bg-summary .tl-chip', { hasText: '100엔 900원' }).waitFor({ timeout: 6000 });
+    await p.locator('.bg-totals button').click();
+    await p.locator('#budget-limit-food').fill('200000');
+    await shot(p, 'budget-limits');
+    await p.locator('.schedule-modal-btn-primary').click();
+    await p.locator('.bg-group', { hasText: '200,000원' }).waitFor({ timeout: 6000 });
+    await p.locator('.bg-views button', { hasText: '날짜별' }).click();
+    await p.locator('.bg-perday').waitFor({ timeout: 3000 });
+    await shot(p, 'budget-days');
+    await p.locator('.td-tab', { hasText: '일정' }).first().click();
+    await p.locator('.tl-money', { hasText: '약 36,100원' }).waitFor({ timeout: 5000 }); // 이미 낸 돈은 낼 때 환율 그대로
+    await p.locator('.tl-item', { hasText: '츠키지 초밥' }).locator('.tl-title').click();
+    await p.locator('#schedule-cost').waitFor({ timeout: 5000 });
+    await shot(p, 'budget-schedule');
   } },
   { name: '이동 시간 + 이동 수단(도보) 저장', path: '/travel/t1', expect: '강릉 바다 여행', settleMs: 1200, act: async (p) => {
     await p.locator('.tl-travel-text.add').first().click();

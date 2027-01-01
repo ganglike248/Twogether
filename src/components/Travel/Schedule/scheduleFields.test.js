@@ -49,6 +49,25 @@ describe('폼 ↔ 저장 값', () => {
   });
 });
 
+describe('비용 — 통화와 결제', () => {
+  it('새 비용은 여행 통화, 예전 비용은 원화', () => {
+    expect(toForm(null, 'JPY').currency).toBe('JPY');
+    expect(toForm({ cost: 12000 }, 'JPY')).toMatchObject({ currency: 'KRW', cost: '12,000', payer: null });
+  });
+  it('아직이면 payment 없음, 냈으면 지금 환율', () => {
+    const form = { ...toForm(null, 'JPY'), cost: '3,800' };
+    expect(toScheduleData(form, 1, { rate: 9.5 })).toMatchObject({ cost: 3800, currency: 'JPY', payment: null });
+    expect(toScheduleData({ ...form, payer: 'me' }, 1, { rate: 9.5 }).payment).toMatchObject({ payer: 'me', rate: 9.5, split: true });
+    expect(toScheduleData({ ...form, cost: '', payer: 'me' }, 1, { rate: 9.5 }).payment).toBeNull();
+  });
+  it('이미 낸 비용은 낼 때 환율을 지키고, 금액을 고치면 청구 금액만 지움', () => {
+    const before = { cost: 1000, currency: 'JPY', payment: { payer: 'me', rate: 9, billKrw: 9300, split: false, atMs: 1 } };
+    expect(toScheduleData(toForm(before), 1, { before, rate: 10 }).payment).toEqual(before.payment);
+    expect(toScheduleData({ ...toForm(before), cost: '2,000' }, 1, { before, rate: 10 }).payment).toMatchObject({ rate: 9, billKrw: 0 });
+    expect(toScheduleData({ ...toForm(before), currency: 'KRW' }, 1, { before, rate: 1 }).payment).toMatchObject({ rate: 1, billKrw: 0 });
+  });
+});
+
 describe('getSpanEntries', () => {
   const days = { 1: [
     { id: 'h', category: 'stay', endDay: 4, endTime: '11:00' }, { id: 'f', category: 'flight', endDay: 2, endTime: '06:10' },

@@ -28,6 +28,7 @@ const FloatingActionMenu = ({
   onScheduleAdd,
   onDecisionMenu,
   onChecklistAdd,
+  onExpenseAdd,
 
   // Action-based mode (Calendar, etc)
   actions
@@ -67,6 +68,10 @@ const FloatingActionMenu = ({
       case 'checklist':
         return [
           { label: '항목 추가', onClick: () => handleActionClick(onChecklistAdd) }
+        ];
+      case 'budget':
+        return [
+          { label: '지출 추가', onClick: () => handleActionClick(onExpenseAdd) }
         ];
       default:
         return [];

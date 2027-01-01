@@ -900,3 +900,20 @@ exports.purgeDissolvedCouples = functions
       console.error('[purgeDissolvedCouples] Error:', error);
     }
   });
+
+// ✅ 환율 갱신(여행 예산) — 앱이 오래된 값을 보면 부름. 하루 한 번만 실제로 받아 옴(exchangeRates.js가 확인)
+const { refreshExchangeRates } = require('./exchangeRates');
+
+exports.refreshExchangeRates = functions
+  .runWith({ timeoutSeconds: 20, memory: '256MB' })
+  .https.onCall(async (data, context) => {
+    if (!context.auth) {
+      throw new functions.https.HttpsError('unauthenticated', '로그인이 필요해요.');
+    }
+    try {
+      return await refreshExchangeRates(db);
+    } catch (error) {
+      console.warn(`[refreshExchangeRates] 실패: ${error.message}`);
+      throw new functions.https.HttpsError('unavailable', '환율을 불러오지 못했어요.');
+    }
+  });

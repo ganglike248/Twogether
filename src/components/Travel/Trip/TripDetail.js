@@ -26,6 +26,10 @@ import DayTabs from '../Schedule/DayTabs';
 import TripDetailHeader from './TripDetailHeader';
 import TripRecordCard from '../Review/TripRecordCard';
 import TravelDecisionsTab from '../Decisions/TravelDecisionsTab';
+import BudgetTab from '../Budget/BudgetTab';
+import { rateOf } from '../Budget/budgetLogic';
+import { useTripBudget } from '../../../hooks/useTripBudget';
+import { isForeign } from '../../../utils/currency';
 import TravelChecklistTab from '../Checklist/TravelChecklistTab';
 import FloatingActionMenu from '../FloatingActionMenu';
 import './TripDetail.css';
@@ -34,7 +38,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
     const { user } = useAuthContext();
     const navigate = useNavigate();
     const location = useLocation();
-    // 모달·탭은 주소에서 파생(?tab=decisions|checklist, ?modal=schedule|day-pick…) — 뒤로가기로 모달만 닫히고,
+    // 모달·탭은 주소에서 파생(?tab=decisions|checklist|budget, ?modal=schedule|day-pick…) — 뒤로가기로 모달만 닫히고,
     // 새로고침·딥링크에도 같은 탭이 열림. 여닫기는 useQueryModal(탭 위치 유지)
     const qm = useQueryModal();
     const showScheduleModal = qm.modal === 'schedule';
@@ -44,7 +48,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
         qm.close();
     };
     const tabParam = qm.get('tab');
-    const activeTab = tabParam === 'decisions' || tabParam === 'checklist' ? tabParam : 'schedule';
+    const activeTab = ['decisions', 'checklist', 'budget'].includes(tabParam) ? tabParam : 'schedule';
     const setActiveTab = (tab) => navigate(tab === 'schedule' ? location.pathname : `${location.pathname}?tab=${tab}`, { replace: true });
     // 여행 중이면 오늘 Day부터 열림(그 밖엔 Day 1)
     const todayDay = getTripPhase(trip) === 'ongoing' ? getTripTodayDay(trip) : null;
@@ -52,8 +56,6 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
     const [selectedSchedule, setSelectedSchedule] = useState(null);
     const [daySchedules, setDaySchedules] = useState({});
     const [travelTimes, setTravelTimes] = useState({});
-    const [totalBudget, setTotalBudget] = useState(0);
-    const [usedBudget, setUsedBudget] = useState(0);
     // 완료 체크는 누르는 즉시 화면에 반영(서버 확인 전) — { [scheduleId]: true|false }, 실패하면 되돌림
     const [doneOverrides, setDoneOverrides] = useState({});
 
@@ -106,15 +108,11 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             organized[schedule.day] = schedule.schedules || [];
         });
         setDaySchedules(organized);
+    }, [schedules]);
 
-        // 예산 합계는 여행 기간 안의 Day만
-        let used = 0;
-        Object.entries(organized).forEach(([day, dayList]) => {
-            if (Number(day) > tripDays) return;
-            dayList.forEach(s => { if (s.cost && s.cost > 0) used += s.cost; });
-        });
-        setUsedBudget(used);
-    }, [schedules, tripDays]);
+    // 예산(일정 비용 + 일정에 없는 지출, 여행 기간 안의 Day만) — 정보 카드의 막대와 예산 탭이 같은 값을 씀
+    const budgetData = useTripBudget(trip, schedules, tripDays);
+    const rateFor = (currency) => rateOf(currency, trip, budgetData.exchange?.rates);
 
     useEffect(() => {
         const unsubscribe = subscribeTravelTimes(trip.id, activeDay, (times) => {
@@ -126,8 +124,6 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
         });
         return unsubscribe;
     }, [trip.id, activeDay]);
-
-    useEffect(() => { setTotalBudget(trip.budget || 0); }, [trip.budget]);
 
     const getDayDate = (day) => {
         try {
@@ -222,7 +218,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             url: extractUrl(url) || '',
             location: address || '',
             // 가격이 순수 숫자일 때만 비용으로(자유 텍스트로 저장된 예전 값은 일정 비용 칸 검증에 걸림)
-            cost: /^\d+$/.test(priceNumber) ? priceNumber : '',
+            cost: /^\d+$/.test(priceNumber) ? Number(priceNumber) : 0,
             time: '',
             endTime: '',
             sourceOptionId: option.id,
@@ -313,8 +309,8 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
             <TripDetailHeader
                 trip={trip}
                 tripDays={tripDays}
-                usedBudget={usedBudget}
-                totalBudget={totalBudget}
+                usedBudget={budgetData.summary.total}
+                totalBudget={trip.budget || 0}
                 onBack={onBack}
                 onEdit={onEdit}
                 onDelete={onDelete}
@@ -330,7 +326,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                     className={`td-tab ${activeTab === 'schedule' ? 'active' : ''}`}
                     onClick={() => setActiveTab('schedule')}
                 >
-                    Day별 일정
+                    일정
                 </button>
                 <button
                     className={`td-tab ${activeTab === 'decisions' ? 'active' : ''}`}
@@ -347,6 +343,12 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                     {checklistItems.length > 0 && (checklistRemaining > 0
                         ? <span className="td-tab-badge" aria-label={`남은 항목 ${checklistRemaining}개`}>{checklistRemaining}</span>
                         : <span className="td-tab-badge td-tab-badge-done" aria-label="모두 완료">✓</span>)}
+                </button>
+                <button
+                    className={`td-tab ${activeTab === 'budget' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('budget')}
+                >
+                    예산
                 </button>
             </div>
 
@@ -371,6 +373,8 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                         spanEntries={getSpanEntries(daySchedules, activeDay)}
                         weekday={weekdayOf(activeDay)}
                         endInfoOf={endInfoOf}
+                        rateFor={rateFor}
+                        googleMap={isForeign(trip.currency)}
                         onOpenSpan={(s, startDay) => { setActiveDay(startDay); setSelectedSchedule(s); openScheduleModal(); }}
                         travelTimes={travelTimes[activeDay]}
                         loading={loading}
@@ -400,6 +404,25 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                 <div className="trip-detail-checklist-section">
                     <TravelChecklistTab ref={checklistTabRef} trip={trip} />
                 </div>
+            )}
+
+            {/* 예산 탭 */}
+            {activeTab === 'budget' && (
+                <BudgetTab
+                    trip={trip}
+                    tripDays={tripDays}
+                    data={budgetData}
+                    qm={qm}
+                    phase={getTripPhase(trip)}
+                    todayDay={todayDay}
+                    dayOptions={dayOptions}
+                    getDayDate={getDayDate}
+                    onOpenSchedule={(entry) => {
+                        setActiveDay(entry.scheduleDay);
+                        setSelectedSchedule((daySchedules[entry.scheduleDay] || []).find(s => s.id === entry.id) || null);
+                        openScheduleModal();
+                    }}
+                />
             )}
 
             {/* 날짜 선택 모달 */}
@@ -442,6 +465,8 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                     day={activeDay}
                     dayOptions={dayOptions}
                     weekdayOf={weekdayOf}
+                    tripCurrency={trip.currency || 'KRW'}
+                    rateFor={rateFor}
                 />
             )}
 
@@ -451,6 +476,7 @@ const TripDetail = ({ trip, onBack, onEdit, onDelete }) => {
                 onScheduleAdd={handleFABScheduleAdd}
                 onDecisionMenu={handleFABDecisionMenu}
                 onChecklistAdd={handleFABChecklistAdd}
+                onExpenseAdd={() => qm.open('expense')}
             />
         </div>
     );

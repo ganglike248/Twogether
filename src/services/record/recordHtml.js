@@ -6,6 +6,7 @@
 
 import { MASCOT_DATA_URI } from './recordAssets';
 import { tripPlaceName } from '../regions/regionData';
+import { formatMoney } from '../../utils/currency';
 import { splitScheduleLink } from '../../components/Travel/Schedule/scheduleLink';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
@@ -227,7 +228,7 @@ export const buildRecordHtml = ({ members = [], memberNames = {}, viewerUid, cou
         <li class="row"><div class="when">${esc(s.time || '')}${s.endTime ? `–${esc(s.endTime)}` : ''}</div><div class="what">
           <span class="title">${esc(s.title)}</span>${s.completed ? ' <span class="check">✓</span>' : ''}
           ${[s.from, s.to].filter(Boolean).length ? `<div class="desc">${esc([[s.from, s.to].filter(Boolean).join(' → '), s.flightNo, s.seat].filter(Boolean).join(' · '))}</div>` : ''}
-          ${[s.location, won(s.cost)].filter(Boolean).length ? `<div class="desc">${esc([s.location, won(s.cost)].filter(Boolean).join(' · '))}</div>` : ''}
+          ${[s.location, s.cost > 0].filter(Boolean).length ? `<div class="desc">${esc([s.location, s.cost > 0 ? formatMoney(s.cost, s.currency) : ''].filter(Boolean).join(' · '))}</div>` : ''}
           ${s.bookingCode ? `<div class="desc">예약번호 ${esc(s.bookingCode)}${s.bookingSite ? ` (${esc(s.bookingSite)})` : ''}</div>` : ''}
           ${s.description ? `<div class="desc">${multiline(s.description)}</div>` : ''}
           ${safeUrl(s.url) ? `<div class="desc">${linkTo(s.url, '링크 열기')}</div>` : ''}
@@ -242,12 +243,16 @@ export const buildRecordHtml = ({ members = [], memberNames = {}, viewerUid, cou
           ${detail ? `<div class="desc">${esc(detail)}</div>` : ''}${o.description ? `<div class="desc">${multiline(o.description)}</div>` : ''}
           ${safeUrl(o.url) ? `<div class="desc">${linkTo(o.url, '링크 열기')}</div>` : ''}</div></li>`;
       }).join('')}</ul>`).join('');
+    const expenses = (data.expenses || []).filter((x) => x.tripId === t.id).map((x) => x.data).sort((a, b) => (a.day || 0) - (b.day || 0));
+    const expenseHtml = expenses.length ? `<div class="sub">일정에 없는 지출</div><ul class="list">${expenses.map((x) => `
+      <li class="row"><div class="when">${x.day ? `Day ${esc(x.day)}` : '출발 전'}</div><div class="what"><span class="title">${esc(x.title)}</span>
+        <div class="desc">${esc(formatMoney(x.amount, x.currency))}</div></div></li>`).join('')}</ul>` : '';
     const checklistHtml = checklist.length ? `<div class="sub">체크리스트</div><ul class="list">${checklist.map((i) => `
       <li class="row"><div class="when">${i.completed ? '<span class="check">✓</span>' : '<span class="open">○</span>'}</div><div class="what">${esc(i.title)}</div></li>`).join('')}</ul>` : '';
     return `<article class="card"><div class="head"><span class="name">${esc(t.title)}</span>
       <span class="meta">${start ? fmtDate(start) : ''}${end && ymd(end) !== ymd(start) ? ` – ${fmtDate(end, start?.getFullYear() !== end.getFullYear())}` : ''}${tripPlaceName(t) ? ` · ${esc(tripPlaceName(t))}` : ''}</span></div>
       ${t.description ? `<div class="desc">${multiline(t.description)}</div>` : ''}
-      ${dayHtml}${decisionHtml}${checklistHtml}</article>`;
+      ${dayHtml}${expenseHtml}${decisionHtml}${checklistHtml}</article>`;
   };
 
   const decisionCard = (t) => {

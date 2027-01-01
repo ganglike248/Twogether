@@ -209,13 +209,15 @@ const createCoupleLifecycle = ({ db, auth, bucket, FieldValue, Timestamp, notify
       db.collection('sealedMessages').where('coupleId', '==', coupleId).get(),
     ]);
     const tripDetails = await Promise.all(tripsSnap.docs.map(async (t) => {
-      const [s, tt, d, c] = await Promise.all([
+      const [s, tt, d, c, e, st] = await Promise.all([
         db.collection('tripSchedules').where('tripId', '==', t.id).get(),
         db.collection('travelTimes').where('tripId', '==', t.id).get(),
         t.ref.collection('travelDecisions').get(),
         t.ref.collection('checklists').get(),
+        t.ref.collection('expenses').get(),
+        t.ref.collection('settlements').get(),
       ]);
-      return { tripSchedules: items(s), travelTimes: items(tt), travelDecisions: items(d, { tripId: t.id }), checklists: items(c, { tripId: t.id }) };
+      return { tripSchedules: items(s), travelTimes: items(tt), travelDecisions: items(d, { tripId: t.id }), checklists: items(c, { tripId: t.id }), expenses: items(e, { tripId: t.id }), settlements: items(st, { tripId: t.id }) };
     }));
     // 같이 정해요 — 주제 + 판(rounds, topicId를 같이 담음)
     const decisionsSnap = await db.collection('decisions').where('coupleId', '==', coupleId).get();
@@ -248,6 +250,8 @@ const createCoupleLifecycle = ({ db, auth, bucket, FieldValue, Timestamp, notify
         travelTimes: flat('travelTimes'),
         travelDecisions: flat('travelDecisions'),
         checklists: flat('checklists'),
+        expenses: flat('expenses'),
+        settlements: flat('settlements'),
         bucketlists: items(bucketSnap),
         decisions: items(decisionsSnap),
         decisionRounds,
